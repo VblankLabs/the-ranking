@@ -1,0 +1,464 @@
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import {
+  CheckCircle,
+  DownloadSimple,
+  Trash,
+  UploadSimple,
+} from "@phosphor-icons/react";
+import { useStore } from "../store/useStore";
+import {
+  clearCredentials,
+  getCredentialStatus,
+  saveCredentials,
+  type CredentialStatus,
+} from "../lib/api/credentials";
+import { useTranslation } from "../lib/i18n";
+
+const EMPTY_STATUS: CredentialStatus = {
+  tmdbConfigured: false,
+  rawgConfigured: false,
+  igdbConfigured: false,
+};
+
+function downloadJson(filename: string, value: unknown) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+interface CredentialFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  configured: boolean;
+  savedPlaceholder: string;
+  emptyPlaceholder: string;
+  onChange: (value: string) => void;
+}
+
+function CredentialField({
+  id,
+  label,
+  value,
+  configured,
+  savedPlaceholder,
+  emptyPlaceholder,
+  onChange,
+}: CredentialFieldProps) {
+  return (
+    <div className="input-group">
+      <label className="input-label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className="input"
+        type="password"
+        autoComplete="off"
+        placeholder={configured ? savedPlaceholder : emptyPlaceholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const eloKFactor = useStore((state) => state.eloKFactor);
+  const setEloKFactor = useStore((state) => state.setEloKFactor);
+  const language = useStore((state) => state.language);
+  const setLanguage = useStore((state) => state.setLanguage);
+  const gameApiProvider = useStore((state) => state.gameApiProvider);
+  const setGameApiProvider = useStore((state) => state.setGameApiProvider);
+  const exportData = useStore((state) => state.exportData);
+  const importData = useStore((state) => state.importData);
+  const clearAllData = useStore((state) => state.clearAllData);
+
+  const [eloK, setEloK] = useState(eloKFactor);
+  const [status, setStatus] = useState(EMPTY_STATUS);
+  const [tmdbKey, setTmdbKey] = useState("");
+  const [rawgKey, setRawgKey] = useState("");
+  const [igdbId, setIgdbId] = useState("");
+  const [igdbSecret, setIgdbSecret] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    getCredentialStatus()
+      .then(setStatus)
+      .catch((reason: unknown) => {
+        setError(String(reason));
+      });
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      setEloKFactor(eloK);
+      if (isTauri()) {
+        const nextStatus = await saveCredentials({
+          tmdbKey: tmdbKey.trim() || undefined,
+          rawgKey: rawgKey.trim() || undefined,
+          igdbClientId: igdbId.trim() || undefined,
+          igdbClientSecret: igdbSecret.trim() || undefined,
+        });
+        setStatus(nextStatus);
+      }
+      setTmdbKey("");
+      setRawgKey("");
+      setIgdbId("");
+      setIgdbSecret("");
+      setMessage(t("settings.saved"));
+      window.setTimeout(() => setMessage(""), 2500);
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function clearProvider(provider: "tmdb" | "rawg" | "igdb") {
+    if (
+      !confirm(t("settings.clearConfirm", { provider: provider.toUpperCase() }))
+    ) {
+      return;
+    }
+    try {
+      setStatus(await clearCredentials(provider));
+    } catch (reason: unknown) {
+      setError(String(reason));
+    }
+  }
+
+  async function importBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const data: unknown = JSON.parse(await file.text());
+      if (!confirm(t("settings.importConfirm"))) return;
+      importData(data);
+      setMessage(t("settings.importSuccess"));
+    } catch (reason: unknown) {
+      setError(
+        reason instanceof Error ? reason.message : t("settings.importInvalid"),
+      );
+    }
+  }
+
+  return (
+    <div className="settings-page">
+      <header className="page-header">
+        <h1>{t("settings.title")}</h1>
+        <p className="muted">{t("settings.subtitle")}</p>
+      </header>
+
+      <div className="settings-content">
+        <section className="settings-section" aria-labelledby="general-heading">
+          <h2 id="general-heading">{t("settings.generalHeading")}</h2>
+          <div className="settings-grid" style={{ marginTop: 14 }}>
+            <article className="settings-card">
+              <div className="input-label">{t("settings.languageLabel")}</div>
+              <div className="settings-actions">
+                <button
+                  type="button"
+                  className={`tab-btn ${language === "es" ? "active" : ""}`}
+                  onClick={() => setLanguage("es")}
+                >
+                  Español
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${language === "en" ? "active" : ""}`}
+                  onClick={() => setLanguage("en")}
+                >
+                  English
+                </button>
+              </div>
+            </article>
+
+            <article className="settings-card">
+              <div className="input-label">
+                {t("settings.gameProviderLabel")}
+              </div>
+              <div className="settings-actions">
+                <button
+                  type="button"
+                  className={`tab-btn ${gameApiProvider === "igdb" ? "active" : ""}`}
+                  onClick={() => setGameApiProvider("igdb")}
+                >
+                  IGDB
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${gameApiProvider === "rawg" ? "active" : ""}`}
+                  onClick={() => setGameApiProvider("rawg")}
+                >
+                  RAWG
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section
+          className="settings-section"
+          aria-labelledby="free-apis-heading"
+        >
+          <h2 id="free-apis-heading">{t("settings.freeApisHeading")}</h2>
+          <p>{t("settings.freeApisDesc")}</p>
+          <div className="settings-grid">
+            {[
+              { name: "Jikan (MyAnimeList)", label: t("media.anime") },
+              { name: "Open Library", label: t("media.book") },
+              { name: "iTunes Search", label: t("media.music") },
+            ].map((source) => (
+              <article key={source.name} className="settings-card">
+                <div className="credential-heading">
+                  <h3>{source.name}</h3>
+                  <span className="status-ok">{t("settings.ready")}</span>
+                </div>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {source.label}
+                </span>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="settings-section" aria-labelledby="api-heading">
+          <div className="section-heading-row">
+            <div>
+              <h2 id="api-heading">{t("settings.apisHeading")}</h2>
+              <p>{t("settings.apisDesc")}</p>
+            </div>
+          </div>
+
+          <div className="settings-grid">
+            <article className="settings-card">
+              <div className="credential-heading">
+                <h3>TMDB</h3>
+                <span
+                  className={
+                    status.tmdbConfigured ? "status-ok" : "status-off"
+                  }
+                >
+                  {status.tmdbConfigured
+                    ? t("settings.configured")
+                    : t("settings.pending")}
+                </span>
+              </div>
+              <CredentialField
+                id="tmdb-key"
+                label="API Key (v3 Auth)"
+                value={tmdbKey}
+                configured={status.tmdbConfigured}
+                savedPlaceholder={t("settings.savedPlaceholder")}
+                emptyPlaceholder={t("settings.notConfiguredPlaceholder")}
+                onChange={setTmdbKey}
+              />
+              <div className="settings-actions">
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    void openUrl("https://www.themoviedb.org/settings/api")
+                  }
+                >
+                  {t("settings.getKey")}
+                </button>
+                {status.tmdbConfigured && (
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={() => void clearProvider("tmdb")}
+                  >
+                    {t("common.delete")}
+                  </button>
+                )}
+              </div>
+            </article>
+
+            <article className="settings-card">
+              <div className="credential-heading">
+                <h3>RAWG</h3>
+                <span
+                  className={
+                    status.rawgConfigured ? "status-ok" : "status-off"
+                  }
+                >
+                  {status.rawgConfigured
+                    ? t("settings.configured")
+                    : t("settings.pending")}
+                </span>
+              </div>
+              <CredentialField
+                id="rawg-key"
+                label="API Key"
+                value={rawgKey}
+                configured={status.rawgConfigured}
+                savedPlaceholder={t("settings.savedPlaceholder")}
+                emptyPlaceholder={t("settings.notConfiguredPlaceholder")}
+                onChange={setRawgKey}
+              />
+              <div className="settings-actions">
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => void openUrl("https://rawg.io/apidocs")}
+                >
+                  {t("settings.getKey")}
+                </button>
+                {status.rawgConfigured && (
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={() => void clearProvider("rawg")}
+                  >
+                    {t("common.delete")}
+                  </button>
+                )}
+              </div>
+            </article>
+
+            <article className="settings-card settings-card-wide">
+              <div className="credential-heading">
+                <h3>IGDB / Twitch</h3>
+                <span
+                  className={
+                    status.igdbConfigured ? "status-ok" : "status-off"
+                  }
+                >
+                  {status.igdbConfigured
+                    ? t("settings.configured")
+                    : t("settings.pending")}
+                </span>
+              </div>
+              <div className="settings-grid">
+                <CredentialField
+                  id="igdb-id"
+                  label="Client ID"
+                  value={igdbId}
+                  configured={status.igdbConfigured}
+                  savedPlaceholder={t("settings.savedPlaceholder")}
+                  emptyPlaceholder={t("settings.notConfiguredPlaceholder")}
+                  onChange={setIgdbId}
+                />
+                <CredentialField
+                  id="igdb-secret"
+                  label="Client Secret"
+                  value={igdbSecret}
+                  configured={status.igdbConfigured}
+                  savedPlaceholder={t("settings.savedPlaceholder")}
+                  emptyPlaceholder={t("settings.notConfiguredPlaceholder")}
+                  onChange={setIgdbSecret}
+                />
+              </div>
+              <div className="settings-actions">
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() =>
+                    void openUrl("https://dev.twitch.tv/console/apps")
+                  }
+                >
+                  {t("settings.openConsole")}
+                </button>
+                {status.igdbConfigured && (
+                  <button
+                    className="btn btn-danger btn-sm"
+                    onClick={() => void clearProvider("igdb")}
+                  >
+                    {t("common.delete")}
+                  </button>
+                )}
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section className="settings-section" aria-labelledby="elo-heading">
+          <h2 id="elo-heading">{t("settings.eloHeading")}</h2>
+          <label className="input-label" htmlFor="elo-factor">
+            {t("settings.kFactorLabel", { k: eloK })}
+          </label>
+          <input
+            id="elo-factor"
+            type="range"
+            min="8"
+            max="128"
+            step="1"
+            value={eloK}
+            onChange={(event) => setEloK(Number(event.target.value))}
+          />
+          <p>{t("settings.kFactorHelp")}</p>
+        </section>
+
+        <section className="settings-section" aria-labelledby="data-heading">
+          <h2 id="data-heading">{t("settings.dataHeading")}</h2>
+          <p>{t("settings.dataDesc")}</p>
+          <div className="settings-actions">
+            <button
+              className="btn btn-ghost"
+              onClick={() =>
+                downloadJson(
+                  `the-ranking-${new Date().toISOString().slice(0, 10)}.json`,
+                  exportData(),
+                )
+              }
+            >
+              <DownloadSimple size={15} /> {t("settings.exportJson")}
+            </button>
+            <button
+              className="btn btn-ghost"
+              onClick={() => importRef.current?.click()}
+            >
+              <UploadSimple size={15} /> {t("settings.importJson")}
+            </button>
+            <input
+              ref={importRef}
+              className="visually-hidden"
+              type="file"
+              accept="application/json,.json"
+              onChange={(event) => void importBackup(event)}
+            />
+            <button
+              className="btn btn-danger"
+              onClick={() => {
+                if (confirm(t("settings.clearAllConfirm"))) clearAllData();
+              }}
+            >
+              <Trash size={15} /> {t("settings.clearAll")}
+            </button>
+          </div>
+        </section>
+
+        {error && (
+          <div className="notice notice-error" role="alert">
+            {error}
+          </div>
+        )}
+        {message && (
+          <div className="notice notice-success" role="status">
+            <CheckCircle size={15} /> {message}
+          </div>
+        )}
+        <button
+          className="btn btn-primary settings-save"
+          onClick={() => void save()}
+          disabled={saving}
+        >
+          {saving ? t("common.saving") : t("settings.saveButton")}
+        </button>
+      </div>
+    </div>
+  );
+}
