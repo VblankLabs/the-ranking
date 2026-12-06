@@ -10,8 +10,31 @@
 
 No accounts, no cloud lock-in, no telemetry — your collections, match history, and cover artwork live locally on your machine.
 
-<!-- Add a screenshot or Battle Mode GIF here before tagging v1.0.0 -->
-<!-- ![Battle Mode Showcase](docs/battle-mode.gif) -->
+<!-- Hero Showcase -->
+<p align="center">
+  <img src="docs/screenshots/battle-mode.png" alt="The Ranking — Battle Mode 1v1 ELO Showdown" width="100%" />
+</p>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/collection-ranking.png" alt="Collection ELO Leaderboard" />
+      <p align="center"><sub><b>Collection Leaderboard</b> — ELO tiers (S–F), win rates, maturity bar &amp; instant filters</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/export-png.png" alt="Offline Top 10 Poster & Tier List PNG Export" />
+      <p align="center"><sub><b>Offline PNG Export</b> — Shareable Top 10 Poster &amp; Tier List rendered 100% locally</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/screenshots/item-detail.png" alt="Item ELO Rating, Sparkline History & Match Log" width="76%" />
+      <p align="center"><sub><b>Item Analytics</b> — ELO rating, W-D-L breakdown, sparkline trend &amp; full head-to-head history</sub></p>
+    </td>
+  </tr>
+</table>
 
 ## Features
 

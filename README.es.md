@@ -10,6 +10,31 @@
 
 Sin cuentas, sin nube obligatoria y sin telemetría: tus colecciones, historial de partidas y portadas se guardan localmente en tu equipo.
 
+<p align="center">
+  <img src="docs/screenshots/battle-mode.png" alt="The Ranking — Battle Mode 1v1 ELO" width="100%" />
+</p>
+
+## Capturas
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/collection-ranking.png" alt="Ranking ELO de colección" />
+      <p align="center"><sub><b>Ranking de colección</b> — Tiers S–F, win rate, madurez del ranking y filtros al instante</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/export-png.png" alt="Exportación PNG local de Top 10 y Tier List" />
+      <p align="center"><sub><b>Exportación PNG local</b> — Póster Top 10 y Tier List generados 100% offline sin CORS</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/screenshots/item-detail.png" alt="Detalle de ítem, gráfica ELO e historial" width="76%" />
+      <p align="center"><sub><b>Estadísticas por ítem</b> — Puntuación ELO, desglose W-D-L, evolución histórica y registro de duelos</sub></p>
+    </td>
+  </tr>
+</table>
+
 ## Funciones principales
 
 - **Motor ELO adaptativo**: Duelos 1v1 con victoria, derrota o empate, factor K configurable, emparejamiento inteligente (equilibra exposición de ítems nuevos, cercanía de ELO y penalización a enfrentamientos recientes) e indicador de **madurez del ranking**.
