@@ -1,3 +1,4 @@
+use crate::api::ApiState;
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
 
@@ -62,16 +63,26 @@ pub fn credential_status() -> CredentialStatus {
 }
 
 #[tauri::command]
-pub fn save_api_credentials(updates: CredentialUpdates) -> Result<CredentialStatus, String> {
+pub fn save_api_credentials(
+    updates: CredentialUpdates,
+    api_state: tauri::State<'_, ApiState>,
+) -> Result<CredentialStatus, String> {
+    let igdb_changed = updates.igdb_client_id.is_some() || updates.igdb_client_secret.is_some();
     set_if_present(TMDB_KEY, updates.tmdb_key)?;
     set_if_present(RAWG_KEY, updates.rawg_key)?;
     set_if_present(IGDB_ID, updates.igdb_client_id)?;
     set_if_present(IGDB_SECRET, updates.igdb_client_secret)?;
+    if igdb_changed {
+        api_state.invalidate_token_cache();
+    }
     Ok(credential_status())
 }
 
 #[tauri::command]
-pub fn clear_api_credentials(provider: String) -> Result<CredentialStatus, String> {
+pub fn clear_api_credentials(
+    provider: String,
+    api_state: tauri::State<'_, ApiState>,
+) -> Result<CredentialStatus, String> {
     let accounts: &[&str] = match provider.as_str() {
         "tmdb" => &[TMDB_KEY],
         "rawg" => &[RAWG_KEY],
@@ -83,6 +94,9 @@ pub fn clear_api_credentials(provider: String) -> Result<CredentialStatus, Strin
         if let Ok(entry) = entry(account) {
             let _ = entry.delete_credential();
         }
+    }
+    if provider == "igdb" {
+        api_state.invalidate_token_cache();
     }
     Ok(credential_status())
 }

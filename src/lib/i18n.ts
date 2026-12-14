@@ -132,6 +132,10 @@ export const ES_DICT = {
   "export.rendering": "Generando imagen local…",
   "export.download": "Descargar PNG",
   "export.offlineNote": "Renderizado 100% local usando tus portadas guardadas.",
+  "export.tierTruncated": "Mostrando los {shown} ítems con mayor ELO de {total}.",
+  "export.canvasItems": "ÍTEMS",
+  "export.canvasMatches": "partidas",
+  "export.canvasFooter": "Generado localmente con The Ranking (Motor ELO)",
 
   "battle.mode": "Battle Mode",
   "battle.notEnoughTitle": "No hay suficientes ítems",
@@ -328,6 +332,10 @@ export const EN_DICT: Record<TranslationKey, string> = {
   "export.rendering": "Rendering local image…",
   "export.download": "Download PNG",
   "export.offlineNote": "Rendered 100% locally using your saved covers.",
+  "export.tierTruncated": "Showing the top {shown} items by ELO out of {total}.",
+  "export.canvasItems": "ITEMS",
+  "export.canvasMatches": "matches",
+  "export.canvasFooter": "Generated locally with The Ranking (ELO Engine)",
 
   "battle.mode": "Battle Mode",
   "battle.notEnoughTitle": "Not enough items",

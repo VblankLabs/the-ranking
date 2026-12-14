@@ -4,6 +4,14 @@ import { getEloTier, getTotalMatches } from "./elo";
 import { readCoverDataUrl } from "./api/covers";
 
 export type ExportLayout = "top10" | "tierlist";
+export const MAX_TIERLIST_ITEMS = 60;
+
+export interface ExportCanvasLabels {
+  mediaLabel: string;
+  itemsLabel: string;
+  matchesLabel: string;
+  footerText: string;
+}
 
 const TIERS: Array<{ label: "S" | "A" | "B" | "C" | "D" | "F"; color: string }> = [
   { label: "S", color: "#e8a045" },
@@ -117,20 +125,20 @@ export async function renderRankingCanvas(
   collection: Collection,
   sortedItems: MediaItem[],
   layout: ExportLayout,
-  mediaLabel: string,
+  labels: ExportCanvasLabels,
 ): Promise<HTMLCanvasElement> {
   const accent = MEDIA_TYPE_CONFIG[collection.mediaType].color;
   if (layout === "tierlist") {
-    return renderTierListCanvas(collection, sortedItems, accent, mediaLabel);
+    return renderTierListCanvas(collection, sortedItems, accent, labels);
   }
-  return renderTopTenCanvas(collection, sortedItems, accent, mediaLabel);
+  return renderTopTenCanvas(collection, sortedItems, accent, labels);
 }
 
 async function renderTopTenCanvas(
   collection: Collection,
   sortedItems: MediaItem[],
   accent: string,
-  mediaLabel: string,
+  labels: ExportCanvasLabels,
 ): Promise<HTMLCanvasElement> {
   const top = sortedItems.slice(0, 10);
   const covers = await loadLocalCoverMap(top);
@@ -162,7 +170,7 @@ async function renderTopTenCanvas(
   ctx.font = '700 18px "JetBrains Mono", ui-monospace, monospace';
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillText(`THE RANKING  ·  ${mediaLabel.toUpperCase()}`, 64, 72);
+  ctx.fillText(`THE RANKING  ·  ${labels.mediaLabel.toUpperCase()}`, 64, 72);
 
   ctx.fillStyle = "#f0f0f6";
   ctx.font = '800 48px "Segoe UI", system-ui, sans-serif';
@@ -171,7 +179,7 @@ async function renderTopTenCanvas(
   ctx.fillStyle = "#7c7c9a";
   ctx.font = '500 20px "JetBrains Mono", ui-monospace, monospace';
   ctx.fillText(
-    `TOP ${top.length}  ·  ${sortedItems.length} ITEMS  ·  ${new Date().toISOString().slice(0, 10)}`,
+    `TOP ${top.length}  ·  ${sortedItems.length} ${labels.itemsLabel}  ·  ${new Date().toISOString().slice(0, 10)}`,
     64,
     166,
   );
@@ -278,7 +286,7 @@ async function renderTopTenCanvas(
     ctx.font = '500 15px "JetBrains Mono", ui-monospace, monospace';
     const meta = [
       item.metadata.year ? String(item.metadata.year) : "",
-      `${getTotalMatches(item)} matches`,
+      `${getTotalMatches(item)} ${labels.matchesLabel}`,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -306,7 +314,7 @@ async function renderTopTenCanvas(
   // Footer
   ctx.fillStyle = "#525270";
   ctx.font = '600 15px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText("Generated locally with The Ranking (ELO Engine)", 64, height - 34);
+  ctx.fillText(labels.footerText, 64, height - 34);
 
   return canvas;
 }
@@ -315,9 +323,9 @@ async function renderTierListCanvas(
   collection: Collection,
   sortedItems: MediaItem[],
   accent: string,
-  mediaLabel: string,
+  labels: ExportCanvasLabels,
 ): Promise<HTMLCanvasElement> {
-  const itemsToRender = sortedItems.slice(0, 60);
+  const itemsToRender = sortedItems.slice(0, MAX_TIERLIST_ITEMS);
   const covers = await loadLocalCoverMap(itemsToRender);
 
   const width = 1400;
@@ -354,7 +362,7 @@ async function renderTierListCanvas(
   // Header
   ctx.fillStyle = accent;
   ctx.font = '700 17px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText(`THE RANKING TIER LIST  ·  ${mediaLabel.toUpperCase()}`, padX, 62);
+  ctx.fillText(`THE RANKING TIER LIST  ·  ${labels.mediaLabel.toUpperCase()}`, padX, 62);
 
   ctx.fillStyle = "#f0f0f6";
   ctx.font = '800 44px "Segoe UI", system-ui, sans-serif';
@@ -363,7 +371,7 @@ async function renderTierListCanvas(
   ctx.fillStyle = "#7c7c9a";
   ctx.font = '500 17px "JetBrains Mono", ui-monospace, monospace';
   ctx.fillText(
-    `${itemsToRender.length} ITEMS  ·  ${new Date().toISOString().slice(0, 10)}`,
+    `${itemsToRender.length} ${labels.itemsLabel}  ·  ${new Date().toISOString().slice(0, 10)}`,
     padX,
     148,
   );
@@ -429,7 +437,7 @@ async function renderTierListCanvas(
 
   ctx.fillStyle = "#525270";
   ctx.font = '600 15px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillText("Generated locally with The Ranking (ELO Engine)", padX, height - 28);
+  ctx.fillText(labels.footerText, padX, height - 28);
 
   return canvas;
 }

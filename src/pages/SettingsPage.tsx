@@ -83,7 +83,8 @@ export function SettingsPage() {
   const importData = useStore((state) => state.importData);
   const clearAllData = useStore((state) => state.clearAllData);
 
-  const [eloK, setEloK] = useState(eloKFactor);
+  const [draftEloK, setDraftEloK] = useState<number | null>(null);
+  const eloK = draftEloK ?? eloKFactor;
   const [status, setStatus] = useState(EMPTY_STATUS);
   const [tmdbKey, setTmdbKey] = useState("");
   const [rawgKey, setRawgKey] = useState("");
@@ -108,6 +109,7 @@ export function SettingsPage() {
     setError("");
     try {
       setEloKFactor(eloK);
+      setDraftEloK(null);
       if (isTauri()) {
         const nextStatus = await saveCredentials({
           tmdbKey: tmdbKey.trim() || undefined,
@@ -151,6 +153,7 @@ export function SettingsPage() {
       const data: unknown = JSON.parse(await file.text());
       if (!confirm(t("settings.importConfirm"))) return;
       importData(data);
+      setDraftEloK(null);
       setMessage(t("settings.importSuccess"));
     } catch (reason: unknown) {
       setError(
@@ -397,7 +400,7 @@ export function SettingsPage() {
             max="128"
             step="1"
             value={eloK}
-            onChange={(event) => setEloK(Number(event.target.value))}
+            onChange={(event) => setDraftEloK(Number(event.target.value))}
           />
           <p>{t("settings.kFactorHelp")}</p>
         </section>
@@ -433,7 +436,10 @@ export function SettingsPage() {
             <button
               className="btn btn-danger"
               onClick={() => {
-                if (confirm(t("settings.clearAllConfirm"))) clearAllData();
+                if (confirm(t("settings.clearAllConfirm"))) {
+                  clearAllData();
+                  setDraftEloK(null);
+                }
               }}
             >
               <Trash size={15} /> {t("settings.clearAll")}

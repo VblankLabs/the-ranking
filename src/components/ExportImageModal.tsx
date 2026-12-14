@@ -6,6 +6,7 @@ import {
   type MediaItem,
 } from "../types";
 import {
+  MAX_TIERLIST_ITEMS,
   renderRankingCanvas,
   type ExportLayout,
 } from "../lib/exportImage";
@@ -18,6 +19,12 @@ interface Props {
   onClose: () => void;
 }
 
+function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), "image/png");
+  });
+}
+
 export function ExportImageModal({ collection, items, onClose }: Props) {
   const { t } = useTranslation();
   const [layout, setLayout] = useState<ExportLayout>("top10");
@@ -27,21 +34,41 @@ export function ExportImageModal({ collection, items, onClose }: Props) {
   } | null>(null);
 
   const mediaLabel = t(MEDIA_TYPE_CONFIG[collection.mediaType].labelKey);
+  const itemsLabel = t("export.canvasItems");
+  const matchesLabel = t("export.canvasMatches");
+  const footerText = t("export.canvasFooter");
+
   const rendering = !preview || preview.layout !== layout;
   const previewUrl = preview?.layout === layout ? preview.url : "";
 
   useEffect(() => {
     let cancelled = false;
-    void renderRankingCanvas(collection, items, layout, mediaLabel).then(
-      (canvas) => {
-        if (cancelled) return;
+    let createdUrl: string | null = null;
+
+    void renderRankingCanvas(collection, items, layout, {
+      mediaLabel,
+      itemsLabel,
+      matchesLabel,
+      footerText,
+    }).then(async (canvas) => {
+      if (cancelled) return;
+      const blob = await canvasToBlob(canvas);
+      if (cancelled) return;
+      if (blob) {
+        createdUrl = URL.createObjectURL(blob);
+        setPreview({ layout, url: createdUrl });
+      } else {
         setPreview({ layout, url: canvas.toDataURL("image/png") });
-      },
-    );
+      }
+    });
+
     return () => {
       cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
     };
-  }, [collection, items, layout, mediaLabel]);
+  }, [collection, items, layout, mediaLabel, itemsLabel, matchesLabel, footerText]);
 
   function handleDownload() {
     if (!previewUrl) return;
@@ -107,6 +134,15 @@ export function ExportImageModal({ collection, items, onClose }: Props) {
             )
           )}
         </div>
+
+        {layout === "tierlist" && items.length > MAX_TIERLIST_ITEMS && (
+          <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
+            {t("export.tierTruncated", {
+              shown: MAX_TIERLIST_ITEMS,
+              total: items.length,
+            })}
+          </p>
+        )}
 
         <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>
           {t("export.offlineNote")}

@@ -137,4 +137,34 @@ describe("store undoMatch & deleteItem", () => {
     expect(useStore.getState().matches).toHaveLength(0);
     expect(useStore.getState().getItem(a.id)?.elo).toBe(aEloBeforeDelete);
   });
+
+  it("syncs renamed item titles across recorded match history", () => {
+    const store = useStore.getState();
+    const col = store.addCollection("Cinema", "movie");
+    const a = store.addItem({
+      title: "Old Title A",
+      imageUrl: "",
+      mediaType: "movie",
+      collectionId: col.id,
+      metadata: {},
+    });
+    const b = store.addItem({
+      title: "Old Title B",
+      imageUrl: "",
+      mediaType: "movie",
+      collectionId: col.id,
+      metadata: {},
+    });
+
+    useStore.getState().recordMatch(a.id, b.id);
+    useStore.getState().recordDraw(a.id, b.id);
+    useStore.getState().updateItem(a.id, { title: "New Title A" });
+
+    const matches = useStore.getState().matches;
+    expect(matches).toHaveLength(2);
+    expect(matches[0].itemATitle).toBe("New Title A");
+    expect(matches[0].winnerTitle).toBe("New Title A");
+    expect(matches[1].winnerTitle).toBe("New Title A");
+    expect(matches[1].loserTitle).toBe("Old Title B");
+  });
 });

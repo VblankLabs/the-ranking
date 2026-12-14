@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -63,6 +63,12 @@ export function CollectionDetailPage() {
   const [enrichNotice, setEnrichNotice] = useState("");
   const enrichCancelRef = useRef(false);
 
+  useEffect(() => {
+    return () => {
+      enrichCancelRef.current = true;
+    };
+  }, []);
+
   const {
     getCollection,
     getItemsByCollection,
@@ -117,6 +123,7 @@ export function CollectionDetailPage() {
     setEnrichNotice("");
     setEnrichProgress({ current: 0, total: targets.length });
     let updated = 0;
+    let missingKeyAborted = false;
 
     for (let i = 0; i < targets.length; i++) {
       if (enrichCancelRef.current) break;
@@ -129,6 +136,7 @@ export function CollectionDetailPage() {
           target.title,
           { language: lang, gameProvider: gameApiProvider },
         );
+        if (enrichCancelRef.current) break;
         const best =
           matches.find(
             (m) =>
@@ -144,6 +152,7 @@ export function CollectionDetailPage() {
           } catch {
             // Fallback to imageUrl if local download fails
           }
+          if (enrichCancelRef.current) break;
           updateItem(target.id, {
             imageUrl: best.imageUrl,
             localImage,
@@ -158,6 +167,7 @@ export function CollectionDetailPage() {
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.toLowerCase().includes("ajustes") || message.includes("401")) {
+          missingKeyAborted = true;
           setEnrichNotice(t("collection.enrichNoKey"));
           break;
         }
@@ -169,7 +179,7 @@ export function CollectionDetailPage() {
     }
 
     setEnrichProgress(null);
-    if (!enrichNotice) {
+    if (!missingKeyAborted && !enrichCancelRef.current) {
       setEnrichNotice(
         t("collection.enrichDone", { updated, total: targets.length }),
       );

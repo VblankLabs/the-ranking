@@ -16,7 +16,7 @@ import {
   chooseMatchup,
   getTotalMatches,
 } from "../lib/elo";
-import { deleteCoverFile } from "../lib/api/covers";
+import { cleanupUnusedCovers, deleteCoverFile } from "../lib/api/covers";
 import {
   appStateStorage,
   DATA_VERSION,
@@ -204,11 +204,48 @@ export const useStore = create<AppState>()(
       },
 
       updateItem: (id, updates) =>
-        set((state) => ({
-          items: state.items.map((item) =>
-            item.id === id ? { ...item, ...updates, id } : item,
-          ),
-        })),
+        set((state) => {
+          const nextTitle =
+            typeof updates.title === "string" ? updates.title.trim() : undefined;
+          const prevItem = state.items.find((item) => item.id === id);
+          const titleChanged =
+            Boolean(nextTitle) && prevItem && prevItem.title !== nextTitle;
+
+          return {
+            items: state.items.map((item) =>
+              item.id === id
+                ? {
+                    ...item,
+                    ...updates,
+                    ...(nextTitle ? { title: nextTitle } : {}),
+                    id,
+                  }
+                : item,
+            ),
+            matches: titleChanged
+              ? state.matches.map((match) => {
+                  if (!matchInvolvesItem(match, id)) return match;
+                  const isDraw =
+                    match.result === "draw" || match.winnerId === "draw";
+                  return {
+                    ...match,
+                    itemATitle:
+                      match.itemAId === id ? nextTitle : match.itemATitle,
+                    itemBTitle:
+                      match.itemBId === id ? nextTitle : match.itemBTitle,
+                    winnerTitle:
+                      match.winnerId === id || (isDraw && match.itemAId === id)
+                        ? nextTitle!
+                        : match.winnerTitle,
+                    loserTitle:
+                      match.loserId === id || (isDraw && match.itemBId === id)
+                        ? nextTitle!
+                        : match.loserTitle,
+                  };
+                })
+              : state.matches,
+          };
+        }),
 
       recordMatch: (winnerId, loserId) => {
         const state = get();
@@ -341,7 +378,14 @@ export const useStore = create<AppState>()(
         language: get().language,
         gameApiProvider: get().gameApiProvider,
       }),
-      importData: (data) => set(normalizePersistedState(data)),
+      importData: (data) => {
+        const normalized = normalizePersistedState(data);
+        set(normalized);
+        const activeCovers = normalized.items
+          .map((item) => item.localImage)
+          .filter((cover): cover is string => Boolean(cover));
+        void cleanupUnusedCovers(activeCovers);
+      },
       clearAllData: () => {
         const covers = get()
           .items.map((item) => item.localImage)

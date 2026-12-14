@@ -87,6 +87,20 @@ export async function deleteCoverFile(filename?: string): Promise<void> {
   }
 }
 
+export async function cleanupUnusedCovers(
+  activeFilenames: string[],
+): Promise<void> {
+  if (!isTauri()) return;
+  const keep = activeFilenames.filter(
+    (name) => Boolean(name) && !name.startsWith("data:"),
+  );
+  try {
+    await invoke("cleanup_unused_covers", { activeFilenames: keep });
+  } catch {
+    // Non-fatal background disk hygiene
+  }
+}
+
 export function useCoverSrc(
   item: Pick<MediaItem, "localImage" | "imageUrl"> | null | undefined,
 ): string {

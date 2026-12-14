@@ -186,6 +186,7 @@ function BattleItemCard({
         onKeyDown={(event) => {
           if (!disabled && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
+            event.stopPropagation();
             onPick();
           }
         }}
@@ -426,6 +427,10 @@ function BattleItemCard({
 
 export function BattlePage() {
   const { id } = useParams<{ id: string }>();
+  return <BattleArena key={id ?? "none"} id={id!} />;
+}
+
+function BattleArena({ id }: { id: string }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const {
@@ -436,12 +441,12 @@ export function BattlePage() {
     recordDraw,
     undoMatch,
   } = useStore();
-  const collection = getCollection(id!);
-  const collectionItems = getItemsByCollection(id!);
+  const collection = getCollection(id);
+  const collectionItems = getItemsByCollection(id);
   const maturity = getRankingMaturity(collectionItems);
 
   const [matchup, setMatchup] = useState<[MediaItem, MediaItem] | null>(() =>
-    getRandomMatchup(id!),
+    getRandomMatchup(id),
   );
   const [battleState, setBattleState] = useState<BattleState>("choosing");
   const [result, setResult] = useState<MatchResult | null>(null);
@@ -452,10 +457,14 @@ export function BattlePage() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    const unsubscribe = useStore.persist.onFinishHydration(() => {
+      setMatchup((current) => current ?? useStore.getState().getRandomMatchup(id));
+    });
     return () => {
+      unsubscribe();
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, []);
+  }, [id]);
 
   const nextMatchup = useCallback(() => {
     if (timerRef.current) {
@@ -581,7 +590,11 @@ export function BattlePage() {
       } else if (event.key === "ArrowRight" || event.key === "2") {
         event.preventDefault();
         pick(matchup[1].id, "right");
-      } else if (event.key === "ArrowDown" || event.key === " ") {
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        pickDraw();
+      } else if (event.key === " ") {
+        if (target?.closest('button, [role="button"], a')) return;
         event.preventDefault();
         pickDraw();
       } else if (event.key.toLowerCase() === "s") {

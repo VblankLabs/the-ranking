@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 struct TokenCache {
     client_id: String,
+    client_secret: String,
     token: String,
     expires_at: Instant,
 }
@@ -30,6 +31,12 @@ impl ApiState {
     pub fn client(&self) -> &reqwest::Client {
         &self.client
     }
+
+    pub fn invalidate_token_cache(&self) {
+        if let Ok(mut cache) = self.token_cache.lock() {
+            *cache = None;
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -49,7 +56,10 @@ async fn twitch_token(
             .lock()
             .map_err(|_| "Token cache is unavailable".to_string())?;
         if let Some(cache) = cache.as_ref() {
-            if cache.client_id == client_id && Instant::now() < cache.expires_at {
+            if cache.client_id == client_id
+                && cache.client_secret == client_secret
+                && Instant::now() < cache.expires_at
+            {
                 return Ok(cache.token.clone());
             }
         }
@@ -84,6 +94,7 @@ async fn twitch_token(
         .map_err(|_| "Token cache is unavailable".to_string())?;
     *cache = Some(TokenCache {
         client_id: client_id.to_string(),
+        client_secret: client_secret.to_string(),
         token: data.access_token.clone(),
         expires_at,
     });

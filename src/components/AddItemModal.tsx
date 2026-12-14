@@ -61,11 +61,21 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestRef = useRef(0);
 
-  const existingExternalIds = new Set<string>(
-    getItemsByCollection(collectionId)
-      .map((it) => it.externalId)
-      .filter((id): id is string => Boolean(id)),
-  );
+  const existingExternalIds = new Set<string>();
+  for (const item of getItemsByCollection(collectionId)) {
+    if (!item.externalId) continue;
+    existingExternalIds.add(item.externalId);
+    const colonIdx = item.externalId.indexOf(":");
+    if (colonIdx !== -1) {
+      existingExternalIds.add(item.externalId.slice(colonIdx + 1));
+    }
+  }
+
+  function isAlreadyInCollection(externalId: string): boolean {
+    if (existingExternalIds.has(externalId)) return true;
+    const colonIdx = externalId.indexOf(":");
+    return colonIdx !== -1 && existingExternalIds.has(externalId.slice(colonIdx + 1));
+  }
 
   useEffect(() => {
     return () => {
@@ -353,7 +363,7 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
               {results
                 .filter(
                   (r) =>
-                    !existingExternalIds.has(r.externalId) &&
+                    !isAlreadyInCollection(r.externalId) &&
                     !addedIds.has(r.externalId),
                 )
                 .map((r, i) => {

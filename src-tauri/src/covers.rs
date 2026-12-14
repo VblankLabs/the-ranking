@@ -3,6 +3,7 @@ use base64::Engine;
 use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
 const COVERS_DIR: &str = "covers";
@@ -91,26 +92,39 @@ fn write_cover_bytes(
     let (ext, _) = detect_image_format(bytes)
         .ok_or_else(|| "Unsupported image format (use JPG, PNG, WebP, or GIF)".to_string())?;
     let safe_id = sanitize_id(item_id)?;
-    let filename = format!("{safe_id}.{ext}");
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let filename = format!("{safe_id}-{stamp}.{ext}");
     let dir = covers_dir(app)?;
     let path = dir.join(&filename);
-    let tmp = dir.join(format!("{safe_id}.{ext}.tmp"));
-
-    // Remove previous variants for the same item_id with different extensions
-    for old_ext in ["jpg", "png", "webp", "gif"] {
-        if old_ext != ext {
-            let old_path = dir.join(format!("{safe_id}.{old_ext}"));
-            if old_path.exists() {
-                let _ = fs::remove_file(old_path);
-            }
-        }
-    }
+    let tmp = dir.join(format!("{filename}.tmp"));
 
     fs::write(&tmp, bytes).map_err(|error| format!("Could not write cover: {error}"))?;
     if path.exists() {
         let _ = fs::remove_file(&path);
     }
     fs::rename(&tmp, &path).map_err(|error| format!("Could not finalize cover: {error}"))?;
+
+    // Remove previous cover variants for the same item_id (legacy "{id}.{ext}" or older "{id}-{ts}.{ext}")
+    let legacy_prefix = format!("{safe_id}.");
+    let versioned_prefix = format!("{safe_id}-");
+    if let Ok(entries) = fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            let entry_path = entry.path();
+            if entry_path.is_file() {
+                if let Some(name) = entry_path.file_name().and_then(|n| n.to_str()) {
+                    if name != filename
+                        && (name.starts_with(&legacy_prefix) || name.starts_with(&versioned_prefix))
+                    {
+                        let _ = fs::remove_file(entry_path);
+                    }
+                }
+            }
+        }
+    }
+
     Ok(filename)
 }
 
