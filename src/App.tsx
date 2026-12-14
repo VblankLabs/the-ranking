@@ -1,11 +1,13 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { CollectionsPage } from "./pages/CollectionsPage";
 import { CollectionDetailPage } from "./pages/CollectionDetailPage";
 import { BattlePage } from "./pages/BattlePage";
+import { TournamentPage } from "./pages/TournamentPage";
 import { ItemDetailPage } from "./pages/ItemDetailPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { useStore } from "./store/useStore";
 import "./App.css";
 
 const DevPage = import.meta.env.DEV
@@ -15,9 +17,16 @@ const DevPage = import.meta.env.DEV
   : null;
 
 function App() {
+  const theme = useStore((state) => state.theme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
   return (
     <Routes>
       <Route path="/collection/:id/battle" element={<BattlePage />} />
+      <Route path="/collection/:id/tournament" element={<TournamentPage />} />
 
       <Route
         path="/*"
@@ -35,9 +44,7 @@ function App() {
                 <Route
                   path="/dev"
                   element={
-                    <Suspense
-                      fallback={<div className="empty-state">…</div>}
-                    >
+                    <Suspense fallback={<div className="empty-state">…</div>}>
                       <DevPage />
                     </Suspense>
                   }

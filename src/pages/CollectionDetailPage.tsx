@@ -13,6 +13,9 @@ import {
   Sparkle,
   MagnifyingGlass,
   X,
+  Crosshair,
+  Trophy,
+  ArrowsLeftRight,
 } from "@phosphor-icons/react";
 import { useStore } from "../store/useStore";
 import { MEDIA_TYPE_CONFIG, type MediaItem } from "../types";
@@ -21,6 +24,7 @@ import { AddItemModal } from "../components/AddItemModal";
 import { EditItemModal } from "../components/EditItemModal";
 import { ImportItemsModal } from "../components/ImportItemsModal";
 import { ExportImageModal } from "../components/ExportImageModal";
+import { DirectDuelModal } from "../components/DirectDuelModal";
 import { CoverImage } from "../components/CoverImage";
 import {
   getEloTier,
@@ -47,6 +51,7 @@ export function CollectionDetailPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [showDirectDuel, setShowDirectDuel] = useState(false);
   const [editingItem, setEditingItem] = useState<MediaItem | null>(null);
   const [sortBy, setSortBy] = useState<"elo" | "matches" | "recent">("elo");
   const [tierFilter, setTierFilter] = useState<TierFilter>("all");
@@ -407,6 +412,30 @@ export function CollectionDetailPage() {
 
             {rawItems.length >= 2 && (
               <button
+                className="btn btn-ghost btn-sm"
+                onClick={() => setShowDirectDuel(true)}
+              >
+                <ArrowsLeftRight size={13} />
+                {t("duel.action")}
+              </button>
+            )}
+
+            {rawItems.length >= 4 && (
+              <button
+                className="btn btn-ghost btn-sm"
+                style={{
+                  borderColor: "rgba(232,160,69,0.35)",
+                  color: "var(--accent)",
+                }}
+                onClick={() => navigate(`/collection/${id}/tournament`)}
+              >
+                <Trophy size={13} weight="bold" />
+                {t("tournament.action")}
+              </button>
+            )}
+
+            {rawItems.length >= 2 && (
+              <button
                 className="btn btn-ghost"
                 style={{
                   fontSize: 12,
@@ -662,6 +691,21 @@ export function CollectionDetailPage() {
                   </div>
 
                   <div style={{ display: "flex", gap: 4 }}>
+                    {rawItems.length >= 2 && (
+                      <button
+                        aria-label={`${t("calibrate.action")}: ${item.title}`}
+                        title={t("calibrate.action")}
+                        className="btn btn-ghost btn-icon btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(
+                            `/collection/${id}/battle?calibrate=${encodeURIComponent(item.id)}`,
+                          );
+                        }}
+                      >
+                        <Crosshair size={12} />
+                      </button>
+                    )}
                     <button
                       aria-label={t("collection.editItemAria", {
                         title: item.title,
@@ -734,6 +778,18 @@ export function CollectionDetailPage() {
             collection={collection}
             items={rawItems}
             onClose={() => setShowExport(false)}
+          />
+        )}
+        {showDirectDuel && (
+          <DirectDuelModal
+            items={rawItems}
+            onClose={() => setShowDirectDuel(false)}
+            onStart={(leftId, rightId) => {
+              setShowDirectDuel(false);
+              navigate(
+                `/collection/${id}/battle?left=${encodeURIComponent(leftId)}&right=${encodeURIComponent(rightId)}`,
+              );
+            }}
           />
         )}
         {editingItem && (

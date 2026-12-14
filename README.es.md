@@ -39,6 +39,9 @@ Sin cuentas, sin nube obligatoria y sin telemetría: tus colecciones, historial 
 
 - **Motor ELO adaptativo**: Duelos 1v1 con victoria, derrota o empate, factor K configurable, emparejamiento inteligente (equilibra exposición de ítems nuevos, cercanía de ELO y penalización a enfrentamientos recientes) e indicador de **madurez del ranking**.
 - **Battle Mode Pro**: Tarjetas 3D interactivas, atajos de teclado (`←`/`1`, `→`/`2`, `Espacio`/`↓` para empate, `S` para saltar, `Ctrl+Z`/`Backspace` para **Deshacer** múltiples votos en la sesión).
+- **Calibración binaria y Duelo directo**: Ubica cualquier ítem nuevo en su puesto exacto en ~log₂(N) duelos guiados, o enfrenta manualmente dos contendientes concretos en un **Duelo A vs B**.
+- **Modo Torneo eliminatorio**: Cuadros visuales de 4, 8, 16 o 32 ítems (cabezas de serie por ELO o sorteo aleatorio) con seguimiento en vivo y actualización opcional de ELO.
+- **Temas visuales y actualizaciones**: Elige entre **Cockpit oscuro**, **OLED negro puro** y **Claro**, con comprobación automática de nuevas versiones en GitHub Releases.
 - **Fuentes gratuitas sin API key listas al instalar**:
   - **Anime** mediante [Jikan](https://jikan.moe/) (MyAnimeList).
   - **Libros** mediante [Open Library](https://openlibrary.org/).

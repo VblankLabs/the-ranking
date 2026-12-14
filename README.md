@@ -40,6 +40,9 @@ No accounts, no cloud lock-in, no telemetry — your collections, match history,
 
 - **Adaptive ELO Engine**: Pairwise 1v1 battles with win, loss, or draw outcomes, configurable K-factor, smart matchup selection (balancing underplayed items, rating proximity, and repeat-matchup cooldowns), and a live **Ranking Maturity** indicator.
 - **Battle Mode Pro**: Smooth 3D card interactions, keyboard-first controls (`←`/`1`, `→`/`2`, `Space`/`↓` for draw, `S` to skip, `Ctrl+Z`/`Backspace` for multi-step **Undo**).
+- **Binary Placement & Direct Duels**: Calibrate any newly added item into its exact rank in ~log₂(N) binary-search battles, or pick any two contenders for a manual **A vs B** showdown.
+- **Tournament Bracket Mode**: Run 4, 8, 16, or 32-item single-elimination brackets (Top ELO seeded or random shuffle) with live visual bracket tracking and optional ELO updates.
+- **Visual Themes & Update Checker**: Switch between **Dark Cockpit**, **Pure OLED Black**, and **Light** themes, with built-in GitHub Releases update notifications.
 - **Zero-Key Public Sources Out of the Box**:
   - **Anime** via [Jikan](https://jikan.moe/) (MyAnimeList) — no API key required.
   - **Books** via [Open Library](https://openlibrary.org/) — no API key required.

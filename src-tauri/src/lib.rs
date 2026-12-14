@@ -2,6 +2,7 @@ mod api;
 mod covers;
 mod secrets;
 mod storage;
+mod updater;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,6 +29,7 @@ pub fn run() {
             storage::load_app_state,
             storage::save_app_state,
             storage::remove_app_state,
+            updater::check_for_updates,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -8,6 +8,7 @@ import type {
   Language,
   MediaItem,
   MediaType,
+  ThemeMode,
 } from "../types";
 import {
   INITIAL_ELO,
@@ -42,6 +43,8 @@ export interface AppState {
   eloKFactor: number;
   language: Language;
   gameApiProvider: GameApiProvider;
+  theme: ThemeMode;
+  autoCheckUpdates: boolean;
   addCollection: (
     name: string,
     mediaType: MediaType,
@@ -56,9 +59,12 @@ export interface AppState {
   recordMatch: (winnerId: string, loserId: string) => EloMatch;
   recordDraw: (itemAId: string, itemBId: string) => EloMatch;
   undoMatch: (matchId: string) => boolean;
+  setCalibratedElo: (itemId: string, elo: number) => void;
   setEloKFactor: (k: number) => void;
   setLanguage: (language: Language) => void;
   setGameApiProvider: (provider: GameApiProvider) => void;
+  setTheme: (theme: ThemeMode) => void;
+  setAutoCheckUpdates: (enabled: boolean) => void;
   exportData: () => ExportedAppData;
   importData: (data: unknown) => void;
   clearAllData: () => void;
@@ -98,6 +104,8 @@ export const useStore = create<AppState>()(
       eloKFactor: 32,
       language: detectDefaultLanguage(),
       gameApiProvider: "igdb",
+      theme: "cockpit",
+      autoCheckUpdates: true,
 
       addCollection: (name, mediaType, description = "") => {
         const collection: Collection = {
@@ -362,11 +370,22 @@ export const useStore = create<AppState>()(
         return true;
       },
 
+      setCalibratedElo: (itemId, elo) =>
+        set((state) => ({
+          items: state.items.map((item) =>
+            item.id === itemId
+              ? { ...item, elo: Math.max(100, Math.round(elo)) }
+              : item,
+          ),
+        })),
+
       setEloKFactor: (value) =>
         set({ eloKFactor: Math.min(128, Math.max(8, Math.round(value))) }),
 
       setLanguage: (language) => set({ language }),
       setGameApiProvider: (gameApiProvider) => set({ gameApiProvider }),
+      setTheme: (theme) => set({ theme }),
+      setAutoCheckUpdates: (autoCheckUpdates) => set({ autoCheckUpdates }),
 
       exportData: () => ({
         version: DATA_VERSION,
@@ -377,6 +396,8 @@ export const useStore = create<AppState>()(
         eloKFactor: get().eloKFactor,
         language: get().language,
         gameApiProvider: get().gameApiProvider,
+        theme: get().theme,
+        autoCheckUpdates: get().autoCheckUpdates,
       }),
       importData: (data) => {
         const normalized = normalizePersistedState(data);
@@ -421,6 +442,8 @@ export const useStore = create<AppState>()(
         eloKFactor: state.eloKFactor,
         language: state.language,
         gameApiProvider: state.gameApiProvider,
+        theme: state.theme,
+        autoCheckUpdates: state.autoCheckUpdates,
       }),
       migrate: (persistedState) => migratePersistedState(persistedState),
       onRehydrateStorage: () => (_state, error) => {

@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Trophy, Minus, PencilSimple } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  Trophy,
+  Minus,
+  PencilSimple,
+  Crosshair,
+} from "@phosphor-icons/react";
 import { useStore } from "../store/useStore";
 import { getEloTier, getTotalMatches } from "../lib/elo";
 import { MediaTypeBadge } from "../components/MediaTypeBadge";
@@ -37,7 +43,8 @@ export function ItemDetailPage() {
   const navigate = useNavigate();
   const { t, lang } = useTranslation();
   const [showEdit, setShowEdit] = useState(false);
-  const { getItem, getCollection, getMatchesForItem } = useStore();
+  const { getItem, getCollection, getItemsByCollection, getMatchesForItem } =
+    useStore();
   const item = getItem(id!);
   const coverSrc = useCoverSrc(item);
 
@@ -122,13 +129,28 @@ export function ItemDetailPage() {
               </div>
             )}
           </div>
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => setShowEdit(true)}
-          >
-            <PencilSimple size={13} />
-            {t("common.edit")}
-          </button>
+          <div style={{ display: "flex", gap: 6 }}>
+            {getItemsByCollection(item.collectionId).length >= 2 && (
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={() =>
+                  navigate(
+                    `/collection/${item.collectionId}/battle?calibrate=${encodeURIComponent(item.id)}`,
+                  )
+                }
+              >
+                <Crosshair size={13} />
+                {t("calibrate.action")}
+              </button>
+            )}
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => setShowEdit(true)}
+            >
+              <PencilSimple size={13} />
+              {t("common.edit")}
+            </button>
+          </div>
         </div>
       </div>
 

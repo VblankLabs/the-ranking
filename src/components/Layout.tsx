@@ -1,18 +1,46 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Trophy,
   GearSix,
   Sword,
   House,
   Bug,
+  DownloadSimple,
 } from "@phosphor-icons/react";
 import { useStore } from "../store/useStore";
+import {
+  checkForUpdates,
+  getCachedUpdate,
+  type UpdateInfo,
+} from "../lib/api/updater";
 import { useTranslation } from "../lib/i18n";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const eloKFactor = useStore((state) => state.eloKFactor);
+  const autoCheckUpdates = useStore((state) => state.autoCheckUpdates);
   const { t } = useTranslation();
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() =>
+    getCachedUpdate(),
+  );
+
+  useEffect(() => {
+    if (!autoCheckUpdates || !isTauri()) return;
+    let cancelled = false;
+    void checkForUpdates(false)
+      .then((info) => {
+        if (!cancelled && info) setUpdateInfo(info);
+      })
+      .catch(() => {
+        // Silent background check
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [autoCheckUpdates]);
 
   const isCollectionsActive =
     location.pathname === "/" ||
@@ -69,6 +97,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </>
           )}
         </nav>
+
+        {updateInfo?.updateAvailable && (
+          <div style={{ padding: "0 10px 10px" }}>
+            <button
+              type="button"
+              className="update-banner-btn"
+              onClick={() =>
+                void openUrl(updateInfo.downloadUrl ?? updateInfo.releaseUrl)
+              }
+            >
+              <DownloadSimple size={13} weight="bold" />
+              <span>
+                {t("nav.updateAvailable", {
+                  version: updateInfo.latestVersion,
+                })}
+              </span>
+            </button>
+          </div>
+        )}
 
         <div
           style={{

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  ArrowSquareOut,
+  ArrowsClockwise,
   CheckCircle,
   DownloadSimple,
   Trash,
@@ -14,6 +16,12 @@ import {
   saveCredentials,
   type CredentialStatus,
 } from "../lib/api/credentials";
+import {
+  checkForUpdates,
+  getCachedUpdate,
+  type UpdateInfo,
+} from "../lib/api/updater";
+import type { ThemeMode } from "../types";
 import { useTranslation } from "../lib/i18n";
 
 const EMPTY_STATUS: CredentialStatus = {
@@ -79,6 +87,10 @@ export function SettingsPage() {
   const setLanguage = useStore((state) => state.setLanguage);
   const gameApiProvider = useStore((state) => state.gameApiProvider);
   const setGameApiProvider = useStore((state) => state.setGameApiProvider);
+  const theme = useStore((state) => state.theme);
+  const setTheme = useStore((state) => state.setTheme);
+  const autoCheckUpdates = useStore((state) => state.autoCheckUpdates);
+  const setAutoCheckUpdates = useStore((state) => state.setAutoCheckUpdates);
   const exportData = useStore((state) => state.exportData);
   const importData = useStore((state) => state.importData);
   const clearAllData = useStore((state) => state.clearAllData);
@@ -86,6 +98,11 @@ export function SettingsPage() {
   const [draftEloK, setDraftEloK] = useState<number | null>(null);
   const eloK = draftEloK ?? eloKFactor;
   const [status, setStatus] = useState(EMPTY_STATUS);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() =>
+    getCachedUpdate(),
+  );
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateError, setUpdateError] = useState("");
   const [tmdbKey, setTmdbKey] = useState("");
   const [rawgKey, setRawgKey] = useState("");
   const [igdbId, setIgdbId] = useState("");
@@ -162,6 +179,20 @@ export function SettingsPage() {
     }
   }
 
+  async function handleCheckUpdates() {
+    if (!isTauri() || checkingUpdate) return;
+    setCheckingUpdate(true);
+    setUpdateError("");
+    try {
+      const info = await checkForUpdates(true);
+      setUpdateInfo(info);
+    } catch (reason: unknown) {
+      setUpdateError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }
+
   return (
     <div className="settings-page">
       <header className="page-header">
@@ -214,7 +245,112 @@ export function SettingsPage() {
                 </button>
               </div>
             </article>
+
+            <article className="settings-card settings-card-wide">
+              <div className="input-label">{t("settings.themeLabel")}</div>
+              <div className="settings-actions">
+                {(["cockpit", "oled", "light"] as ThemeMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`tab-btn ${theme === mode ? "active" : ""}`}
+                    onClick={() => setTheme(mode)}
+                  >
+                    {t(`theme.${mode}`)}
+                  </button>
+                ))}
+              </div>
+            </article>
           </div>
+        </section>
+
+        <section className="settings-section" aria-labelledby="updates-heading">
+          <h2 id="updates-heading">{t("settings.updatesHeading")}</h2>
+          <p>{t("settings.updatesDesc")}</p>
+
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 12,
+              color: "var(--text-secondary)",
+              cursor: "pointer",
+              marginBottom: 12,
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={autoCheckUpdates}
+              onChange={(e) => setAutoCheckUpdates(e.target.checked)}
+              style={{ accentColor: "var(--accent)" }}
+            />
+            <span>{t("settings.autoCheckUpdates")}</span>
+          </label>
+
+          {!isTauri() ? (
+            <div className="muted" style={{ fontSize: 12 }}>
+              {t("settings.updatesDesktopOnly")}
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="settings-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={checkingUpdate}
+                  onClick={() => void handleCheckUpdates()}
+                >
+                  <ArrowsClockwise size={14} />
+                  {checkingUpdate
+                    ? t("settings.checkingUpdates")
+                    : t("settings.checkNow")}
+                </button>
+
+                {updateInfo?.updateAvailable && updateInfo.downloadUrl && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => void openUrl(updateInfo.downloadUrl!)}
+                  >
+                    <DownloadSimple size={14} />
+                    {t("settings.downloadUpdate")}
+                  </button>
+                )}
+
+                {updateInfo?.updateAvailable && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => void openUrl(updateInfo.releaseUrl)}
+                  >
+                    <ArrowSquareOut size={14} />
+                    {t("settings.viewRelease")}
+                  </button>
+                )}
+              </div>
+
+              {updateError && (
+                <div className="notice notice-error">{updateError}</div>
+              )}
+
+              {updateInfo && !updateError && (
+                <div
+                  className={`notice ${updateInfo.updateAvailable ? "notice-info" : "notice-success"}`}
+                >
+                  <CheckCircle size={14} />
+                  {updateInfo.updateAvailable
+                    ? t("settings.updateAvailable", {
+                        latest: updateInfo.latestVersion,
+                        current: updateInfo.currentVersion,
+                      })
+                    : t("settings.upToDate", {
+                        version: updateInfo.currentVersion,
+                      })}
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         <section

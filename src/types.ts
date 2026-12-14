@@ -9,6 +9,7 @@ export type MediaType =
 
 export type Language = "es" | "en";
 export type GameApiProvider = "igdb" | "rawg";
+export type ThemeMode = "cockpit" | "oled" | "light";
 
 export interface EloMatch {
   id: string;

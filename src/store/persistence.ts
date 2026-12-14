@@ -6,10 +6,11 @@ import type {
   GameApiProvider,
   Language,
   MediaItem,
+  ThemeMode,
 } from "../types";
 
 export const STORE_NAME = "the-ranking-store";
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 
 export interface PersistedAppState {
   collections: Collection[];
@@ -18,6 +19,8 @@ export interface PersistedAppState {
   eloKFactor: number;
   language: Language;
   gameApiProvider: GameApiProvider;
+  theme: ThemeMode;
+  autoCheckUpdates: boolean;
 }
 
 export interface ExportedAppData extends PersistedAppState {
@@ -101,7 +104,24 @@ export function normalizePersistedState(value: unknown): PersistedAppState {
       ? value.gameApiProvider
       : "igdb";
 
-  return { collections, items, matches, eloKFactor, language, gameApiProvider };
+  const theme: ThemeMode =
+    value.theme === "oled" || value.theme === "light" || value.theme === "cockpit"
+      ? value.theme
+      : "cockpit";
+
+  const autoCheckUpdates =
+    typeof value.autoCheckUpdates === "boolean" ? value.autoCheckUpdates : true;
+
+  return {
+    collections,
+    items,
+    matches,
+    eloKFactor,
+    language,
+    gameApiProvider,
+    theme,
+    autoCheckUpdates,
+  };
 }
 
 export function migratePersistedState(value: unknown): PersistedAppState {
