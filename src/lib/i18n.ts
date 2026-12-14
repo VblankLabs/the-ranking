@@ -220,6 +220,9 @@ export const ES_DICT = {
   "calibrate.completeDesc": "{title} ha quedado calibrado tras {steps} duelos.",
   "calibrate.newRank": "Posición #{rank} · ELO {elo}",
   "calibrate.backToCollection": "Ver clasificación",
+  "calibrate.targetBadge": "Ítem a ubicar",
+  "calibrate.benchmarkBadge": "Referencia #{rank}",
+  "calibrate.rangeLabel": "Rango estimado",
 
   "duel.action": "Duelo A vs B",
   "duel.title": "Duelo directo manual",
@@ -229,6 +232,10 @@ export const ES_DICT = {
   "duel.start": "Lanzar duelo",
   "duel.badge": "Duelo directo",
   "duel.another": "Otro duelo directo",
+  "duel.rematch": "Revancha",
+  "duel.swap": "Intercambiar",
+  "duel.random": "Azar",
+  "duel.completed": "Duelo registrado",
 
   "tournament.action": "Torneo",
   "tournament.title": "Modo Torneo",
@@ -250,6 +257,12 @@ export const ES_DICT = {
   "tournament.playAgain": "Nuevo torneo",
   "tournament.matchProgress": "Combate {current} de {total}",
   "tournament.pickHint": "Elige ganador con click o teclas ← / →",
+  "tournament.viewBracket": "Ver cuadro",
+  "tournament.hideBracket": "Ocultar cuadro",
+  "tournament.roundsSummary": "{rounds} rondas · {matches} duelos",
+  "tournament.pathToVictory": "Camino al título",
+  "tournament.seedTag": "Seed #{seed}",
+  "tournament.advances": "avanza a la siguiente ronda…",
 } as const;
 
 export type TranslationKey = keyof typeof ES_DICT;
@@ -473,6 +486,9 @@ export const EN_DICT: Record<TranslationKey, string> = {
   "calibrate.completeDesc": "{title} has been calibrated after {steps} battles.",
   "calibrate.newRank": "Rank #{rank} · ELO {elo}",
   "calibrate.backToCollection": "View leaderboard",
+  "calibrate.targetBadge": "Item to place",
+  "calibrate.benchmarkBadge": "Benchmark #{rank}",
+  "calibrate.rangeLabel": "Target range",
 
   "duel.action": "Direct Duel",
   "duel.title": "Manual Direct Duel",
@@ -482,6 +498,10 @@ export const EN_DICT: Record<TranslationKey, string> = {
   "duel.start": "Start duel",
   "duel.badge": "Direct duel",
   "duel.another": "Pick another duel",
+  "duel.rematch": "Rematch",
+  "duel.swap": "Swap",
+  "duel.random": "Random",
+  "duel.completed": "Duel recorded",
 
   "tournament.action": "Tournament",
   "tournament.title": "Tournament Mode",
@@ -503,6 +523,12 @@ export const EN_DICT: Record<TranslationKey, string> = {
   "tournament.playAgain": "New tournament",
   "tournament.matchProgress": "Match {current} of {total}",
   "tournament.pickHint": "Pick winner with click or ← / → keys",
+  "tournament.viewBracket": "View bracket",
+  "tournament.hideBracket": "Hide bracket",
+  "tournament.roundsSummary": "{rounds} rounds · {matches} matches",
+  "tournament.pathToVictory": "Path to victory",
+  "tournament.seedTag": "Seed #{seed}",
+  "tournament.advances": "advances to the next round…",
 };
 
 const DICTS: Record<Language, Record<TranslationKey, string>> = {

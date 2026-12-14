@@ -1,12 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  motion,
-  AnimatePresence,
-  useMotionValue,
-  useTransform,
-  useSpring,
-} from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   ArrowCounterClockwise,
@@ -17,22 +11,18 @@ import {
 } from "@phosphor-icons/react";
 import { useStore } from "../store/useStore";
 import type { MediaItem } from "../types";
-import {
-  getEloTier,
-  getRankingMaturity,
-  getTotalMatches,
-  getWinProbability,
-} from "../lib/elo";
+import { getEloTier, getRankingMaturity } from "../lib/elo";
 import {
   advancePlacement,
   computeCalibratedElo,
   createPlacementSession,
+  getPlacementMidIndex,
   getPlacementOpponentId,
   undoPlacementStep,
   type PlacementSession,
 } from "../lib/placement";
-import { useCoverSrc } from "../lib/api/covers";
 import { useTranslation } from "../lib/i18n";
+import { ArenaCard, ArenaVsDivider } from "../components/ArenaCard";
 import { CoverImage } from "../components/CoverImage";
 import { DirectDuelModal } from "../components/DirectDuelModal";
 
@@ -49,395 +39,6 @@ interface UndoEntry {
   matchId: string;
   leftId: string;
   rightId: string;
-}
-
-function VsSeparator({
-  onDraw,
-  disabled,
-  ariaLabel,
-}: {
-  onDraw: () => void;
-  disabled: boolean;
-  ariaLabel: string;
-}) {
-  return (
-    <div className="vs-orb">
-      <motion.div
-        animate={{ opacity: [0.3, 1, 0.3] }}
-        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-        style={{
-          width: 2,
-          flex: 1,
-          background:
-            "linear-gradient(to bottom, transparent, var(--border-accent), transparent)",
-        }}
-      />
-      <motion.button
-        type="button"
-        aria-label={ariaLabel}
-        disabled={disabled}
-        onClick={!disabled ? onDraw : undefined}
-        whileHover={
-          !disabled
-            ? {
-                scale: 1.25,
-                backgroundColor: "#3b82f6",
-                color: "#fff",
-                borderColor: "#60a5fa",
-                zIndex: 50,
-                rotate: 0,
-              }
-            : {}
-        }
-        animate={{ scale: [1, 1.08, 1], rotate: 180 }}
-        transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-        style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: 12,
-          fontWeight: 800,
-          letterSpacing: "0.2em",
-          color: "var(--text-muted)",
-          border: "1px solid var(--border-accent)",
-          backgroundColor: "transparent",
-          borderRadius: 4,
-          padding: "16px 8px",
-          writingMode: "vertical-rl",
-          cursor: disabled ? "default" : "pointer",
-          zIndex: 40,
-        }}
-      >
-        VS
-      </motion.button>
-      <motion.div
-        animate={{ opacity: [0.3, 1, 0.3] }}
-        transition={{
-          duration: 2,
-          repeat: Infinity,
-          ease: "easeInOut",
-          delay: 1,
-        }}
-        style={{
-          width: 2,
-          flex: 1,
-          background:
-            "linear-gradient(to bottom, transparent, var(--border-accent), transparent)",
-        }}
-      />
-    </div>
-  );
-}
-
-function BattleItemCard({
-  item,
-  onPick,
-  opponentElo,
-  disabled,
-  won,
-  lost,
-  draw,
-  delta,
-}: {
-  item: MediaItem;
-  side: "left" | "right";
-  onPick: () => void;
-  opponentElo: number;
-  disabled: boolean;
-  won: boolean;
-  lost: boolean;
-  draw: boolean;
-  delta?: number;
-}) {
-  const { t } = useTranslation();
-  const coverSrc = useCoverSrc(item);
-  const mouseX = useMotionValue(0);
-  const mouseY = useMotionValue(0);
-  const rotateX = useTransform(mouseY, [-100, 100], [8, -8]);
-  const rotateY = useTransform(mouseX, [-100, 100], [-8, 8]);
-  const springRotX = useSpring(rotateX, { stiffness: 150, damping: 20 });
-  const springRotY = useSpring(rotateY, { stiffness: 150, damping: 20 });
-
-  const tier = getEloTier(item.elo);
-  const prob = getWinProbability(item.elo, opponentElo);
-
-  const shineX = useTransform(mouseX, [-200, 200], [100, -100]);
-  const shineY = useTransform(mouseY, [-200, 200], [100, -100]);
-
-  return (
-    <div
-      style={{
-        flex: 1,
-        position: "relative",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-      }}
-    >
-      <motion.div
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-disabled={disabled}
-        aria-label={t("battle.pickAria", { title: item.title })}
-        style={{
-          flex: 1,
-          position: "relative",
-          perspective: 1200,
-          cursor: disabled ? "default" : "pointer",
-        }}
-        onMouseMove={(e) => {
-          if (disabled) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const x = e.clientX - rect.left - rect.width / 2;
-          const y = e.clientY - rect.top - rect.height / 2;
-          mouseX.set(x);
-          mouseY.set(y);
-        }}
-        onMouseLeave={() => {
-          mouseX.set(0);
-          mouseY.set(0);
-        }}
-        onClick={!disabled ? onPick : undefined}
-        onKeyDown={(event) => {
-          if (!disabled && (event.key === "Enter" || event.key === " ")) {
-            event.preventDefault();
-            event.stopPropagation();
-            onPick();
-          }
-        }}
-        whileHover={!disabled ? { scale: 1.015, zIndex: 10 } : {}}
-        animate={
-          won
-            ? { scale: 1.04, zIndex: 10 }
-            : draw
-              ? { scale: 1.02, opacity: 1, filter: "blur(0px)", zIndex: 5 }
-              : lost
-                ? { scale: 0.92, opacity: 0.3, filter: "blur(2px)" }
-                : { scale: 1, opacity: 1, filter: "blur(0px)", zIndex: 1 }
-        }
-        transition={{ type: "spring", stiffness: 350, damping: 25 }}
-      >
-        <motion.div
-          style={{
-            height: "100%",
-            rotateX: springRotX,
-            rotateY: springRotY,
-            transformStyle: "preserve-3d",
-            position: "relative",
-            borderRadius: 16,
-            overflow: "hidden",
-            background: "var(--surface)",
-            boxShadow: won
-              ? `0 20px 60px -15px ${tier.color}60`
-              : "0 10px 40px -20px rgba(0,0,0,0.8)",
-          }}
-        >
-          {coverSrc && (
-            <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-              <motion.img
-                src={coverSrc}
-                alt={item.title}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  opacity: lost ? 0.2 : 0.65,
-                  filter: lost ? "grayscale(1)" : "none",
-                  transform: "scale(1.05)",
-                }}
-                animate={{ opacity: lost ? 0.15 : 0.65 }}
-              />
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  background: lost
-                    ? "linear-gradient(to top, rgba(6,6,10,0.98) 0%, rgba(6,6,10,0.9) 100%)"
-                    : draw
-                      ? "linear-gradient(to top, rgba(6,6,10,0.98) 0%, rgba(6,6,10,0.6) 40%, rgba(6,6,10,0.1) 80%)"
-                      : "linear-gradient(to top, rgba(6,6,10,0.98) 0%, rgba(6,6,10,0.4) 40%, rgba(6,6,10,0) 80%)",
-                }}
-              />
-            </div>
-          )}
-
-          {!disabled && (
-            <motion.div
-              style={{
-                position: "absolute",
-                inset: 0,
-                opacity: 0.6,
-                mixBlendMode: "color-dodge",
-                pointerEvents: "none",
-                background:
-                  "radial-gradient(circle 400px at center, rgba(255,255,255,0.2) 0%, transparent 60%)",
-                x: shineX,
-                y: shineY,
-              }}
-            />
-          )}
-
-          <AnimatePresence>
-            {won && (
-              <motion.div
-                initial={{ opacity: 0.8 }}
-                animate={{ opacity: 0 }}
-                transition={{ duration: 0.6, ease: "easeOut" }}
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  background: "white",
-                  pointerEvents: "none",
-                  mixBlendMode: "overlay",
-                }}
-              />
-            )}
-          </AnimatePresence>
-
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "flex-end",
-              padding: "24px 28px",
-              color: coverSrc ? "#f0f0f6" : "var(--text-primary)",
-            }}
-          >
-            <div style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  letterSpacing: "0.12em",
-                  textTransform: "uppercase",
-                  marginBottom: 4,
-                  color: coverSrc ? "rgba(240,240,246,0.7)" : "var(--text-secondary)",
-                }}
-              >
-                {item.metadata?.year ?? ""}
-              </div>
-              <div
-                style={{
-                  fontSize: 28,
-                  fontWeight: 800,
-                  letterSpacing: "-0.04em",
-                  lineHeight: 1.1,
-                  color: won || draw ? tier.color : coverSrc ? "#f0f0f6" : "var(--text-primary)",
-                }}
-              >
-                {item.title}
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                gap: 20,
-                borderTop: "1px solid rgba(255,255,255,0.12)",
-                paddingTop: 14,
-              }}
-            >
-              <div>
-                <div className="stat-label">ELO</div>
-                <div
-                  className="stat-value mono"
-                  style={{ color: tier.color, fontSize: 24 }}
-                >
-                  {item.elo}
-                </div>
-              </div>
-              <div>
-                <div className="stat-label">Tier</div>
-                <div className="stat-value mono" style={{ color: tier.color }}>
-                  {tier.label}
-                </div>
-              </div>
-              <div>
-                <div className="stat-label">{t("battle.winProb")}</div>
-                <div className="stat-value mono" style={{ fontSize: 16 }}>
-                  {prob}%
-                </div>
-              </div>
-              <div>
-                <div className="stat-label">W-D-L</div>
-                <div className="stat-value mono" style={{ fontSize: 16 }}>
-                  {item.wins}-{item.draws || 0}-{item.losses}
-                </div>
-              </div>
-              <div>
-                <div className="stat-label">{t("item.matches")}</div>
-                <div className="stat-value mono" style={{ fontSize: 16 }}>
-                  {getTotalMatches(item)}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ marginTop: 10 }}>
-              <div className="prob-bar">
-                <motion.div
-                  className="prob-fill"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${prob}%` }}
-                  transition={{
-                    delay: 0.3,
-                    duration: 0.8,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                  style={{ background: tier.color }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <AnimatePresence>
-            {(won || draw) && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  border: `2px solid ${draw ? "var(--text-secondary)" : tier.color}`,
-                  borderRadius: 0,
-                  pointerEvents: "none",
-                  boxShadow: draw ? "none" : `inset 0 0 60px ${tier.color}20`,
-                }}
-              />
-            )}
-          </AnimatePresence>
-
-          <AnimatePresence>
-            {delta !== undefined && (
-              <motion.div
-                key="delta"
-                initial={{ opacity: 0, y: 0 }}
-                animate={{ opacity: [0, 1, 1, 0], y: won ? -60 : 60 }}
-                transition={{ duration: 0.7, ease: "easeOut" }}
-                style={{
-                  position: "absolute",
-                  top: "50%",
-                  left: "50%",
-                  transform: "translate(-50%, -50%)",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 32,
-                  fontWeight: 900,
-                  color: won || (draw && delta > 0) ? "#22c55e" : "#f43f5e",
-                  textShadow:
-                    won || (draw && delta > 0)
-                      ? "0 0 30px #22c55e60"
-                      : "0 0 30px #f43f5e60",
-                  pointerEvents: "none",
-                  zIndex: 20,
-                }}
-              >
-                {delta > 0 ? `+${delta}` : delta < 0 ? `-${Math.abs(delta)}` : "0"}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
-      </motion.div>
-    </div>
-  );
 }
 
 export function BattlePage() {
@@ -491,7 +92,10 @@ function BattleArena({
 
   const [placement, setPlacement] = useState<PlacementSession | null>(() => {
     if (!calibrateId) return null;
-    return createPlacementSession(calibrateId, useStore.getState().getItemsByCollection(id));
+    return createPlacementSession(
+      calibrateId,
+      useStore.getState().getItemsByCollection(id),
+    );
   });
   const [calibrationDone, setCalibrationDone] = useState<{
     rank: number;
@@ -567,6 +171,24 @@ function BattleArena({
     setResult(null);
     setPickedSide(null);
   }, [id, getRandomMatchup]);
+
+  const rematchDirect = useCallback(() => {
+    if (!directLeft || !directRight) return;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const fresh = useStore.getState();
+    const l = fresh.getItem(directLeft);
+    const r = fresh.getItem(directRight);
+    if (l && r) {
+      setMatchup([l, r]);
+      setDirectFinished(false);
+      setBattleState("choosing");
+      setResult(null);
+      setPickedSide(null);
+    }
+  }, [directLeft, directRight]);
 
   const finalizeCalibrationStep = useCallback(
     (
@@ -767,7 +389,12 @@ function BattleArena({
         return;
       }
 
-      if (calibrationDone || directFinished || !matchup || battleState !== "choosing") {
+      if (
+        calibrationDone ||
+        directFinished ||
+        !matchup ||
+        battleState !== "choosing"
+      ) {
         return;
       }
 
@@ -812,56 +439,75 @@ function BattleArena({
 
   if (calibrationDone && calibrateId) {
     const placedItem = useStore.getState().getItem(calibrateId);
+    const tier = getEloTier(calibrationDone.elo);
     return (
-      <div className="empty-state" style={{ height: "100dvh", gap: 14 }}>
-        <CheckCircle size={42} weight="fill" style={{ color: "#22c55e" }} />
-        <div style={{ fontWeight: 800, fontSize: 20 }}>
-          {t("calibrate.completeTitle")}
-        </div>
-        {placedItem && (
-          <CoverImage
-            item={placedItem}
+      <div className="champion-stage" style={{ height: "100dvh" }}>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.92, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 240, damping: 22 }}
+          className="champion-card"
+        >
+          <motion.div
+            animate={{ scale: [1, 1.12, 1], opacity: [0.3, 0.55, 0.3] }}
+            transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+            className="champion-aura"
             style={{
-              width: 112,
-              height: 162,
-              objectFit: "cover",
-              borderRadius: 10,
-              border: "1px solid var(--border-accent)",
-            }}
-            fallbackStyle={{
-              width: 112,
-              height: 162,
-              borderRadius: 10,
-              border: "1px solid var(--border)",
+              background: `radial-gradient(circle, ${tier.color}40 0%, transparent 70%)`,
             }}
           />
-        )}
-        <div className="muted" style={{ fontSize: 13 }}>
-          {t("calibrate.completeDesc", {
-            title: placedItem?.title ?? "",
-            steps: calibrationDone.steps,
-          })}
-        </div>
-        <div
-          className="mono"
-          style={{
-            fontSize: 16,
-            fontWeight: 800,
-            color: "var(--accent)",
-          }}
-        >
-          {t("calibrate.newRank", {
-            rank: calibrationDone.rank,
-            elo: calibrationDone.elo,
-          })}
-        </div>
-        <button
-          className="btn btn-primary"
-          onClick={() => navigate(`/collection/${id}`)}
-        >
-          <ArrowLeft size={14} />
-          {t("calibrate.backToCollection")}
-        </button>
+          <CheckCircle size={44} weight="fill" style={{ color: "#22c55e" }} />
+          <div style={{ fontWeight: 900, fontSize: 22, letterSpacing: "-0.03em" }}>
+            {t("calibrate.completeTitle")}
+          </div>
+          {placedItem && (
+            <CoverImage
+              item={placedItem}
+              style={{
+                width: 128,
+                height: 184,
+                objectFit: "cover",
+                borderRadius: 12,
+                border: `2px solid ${tier.color}`,
+                boxShadow: `0 18px 46px -14px ${tier.color}65`,
+              }}
+              fallbackStyle={{
+                width: 128,
+                height: 184,
+                borderRadius: 12,
+                border: `2px solid ${tier.color}`,
+              }}
+            />
+          )}
+          <div className="muted" style={{ fontSize: 13 }}>
+            {t("calibrate.completeDesc", {
+              title: placedItem?.title ?? "",
+              steps: calibrationDone.steps,
+            })}
+          </div>
+          <div
+            className="mono"
+            style={{
+              fontSize: 18,
+              fontWeight: 900,
+              color: tier.color,
+            }}
+          >
+            {t("calibrate.newRank", {
+              rank: calibrationDone.rank,
+              elo: calibrationDone.elo,
+            })}
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              className="btn btn-primary"
+              onClick={() => navigate(`/collection/${id}`)}
+            >
+              <ArrowLeft size={14} />
+              {t("calibrate.backToCollection")}
+            </button>
+          </div>
+        </motion.div>
       </div>
     );
   }
@@ -887,6 +533,21 @@ function BattleArena({
 
   const [left, right] = matchup;
   const maturityLabel = t(`maturity.${maturity.level}`);
+  const placementTotalPeers = placement ? placement.sortedPeerIds.length : 0;
+  const placementMid = placement ? getPlacementMidIndex(placement) : null;
+  const rangeLeftPct =
+    placement && placementTotalPeers > 0
+      ? (placement.low / placementTotalPeers) * 100
+      : 0;
+  const rangeWidthPct =
+    placement && placementTotalPeers > 0
+      ? Math.max(
+          8,
+          ((Math.max(placement.high, placement.low) - placement.low + 1) /
+            placementTotalPeers) *
+            100,
+        )
+      : 100;
 
   return (
     <div
@@ -897,16 +558,7 @@ function BattleArena({
         overflow: "hidden",
       }}
     >
-      <div
-        style={{
-          padding: "12px 20px",
-          borderBottom: "1px solid var(--border)",
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          flexShrink: 0,
-        }}
-      >
+      <div className="arena-header">
         <button
           className="btn btn-ghost btn-icon btn-sm"
           onClick={() => navigate(`/collection/${id}`)}
@@ -914,8 +566,24 @@ function BattleArena({
         >
           <ArrowLeft size={14} />
         </button>
-        <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontWeight: 700, fontSize: 13 }}>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <span
+            style={{
+              fontWeight: 700,
+              fontSize: 13,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
             {collection.name}
           </span>
           {placement ? (
@@ -952,10 +620,18 @@ function BattleArena({
           </div>
         )}
 
-        <div className="label" style={{ fontSize: 9 }}>
-          {battleState === "choosing"
-            ? t("battle.chooseWinner")
-            : t("battle.updatingElo")}
+        <div
+          className="label"
+          style={{
+            fontSize: 9,
+            color: directFinished ? "#22c55e" : undefined,
+          }}
+        >
+          {directFinished
+            ? t("duel.completed")
+            : battleState === "choosing"
+              ? t("battle.chooseWinner")
+              : t("battle.updatingElo")}
         </div>
         <button
           className="btn btn-ghost btn-sm"
@@ -979,12 +655,34 @@ function BattleArena({
         )}
       </div>
 
+      {/* Live Binary Search Range Bar when calibrating */}
+      {placement && (
+        <div className="calibration-bar">
+          <span className="mono muted" style={{ fontSize: 10 }}>
+            {t("calibrate.rangeLabel")}: #1
+          </span>
+          <div className="calibration-track">
+            <motion.div
+              className="calibration-window"
+              animate={{
+                left: `${rangeLeftPct}%`,
+                width: `${Math.min(100 - rangeLeftPct, rangeWidthPct)}%`,
+              }}
+              transition={{ type: "spring", stiffness: 220, damping: 24 }}
+            />
+          </div>
+          <span className="mono" style={{ fontSize: 11, color: "var(--accent)" }}>
+            #{placement.low + 1}..#{Math.max(placement.low, placement.high) + 1}{" "}
+            <span className="muted">/ #{placementTotalPeers + 1}</span>
+          </span>
+        </div>
+      )}
+
       <div className="battle-layout" style={{ flex: 1, overflow: "hidden" }}>
-        <BattleItemCard
+        <ArenaCard
           item={left}
-          side="left"
-          onPick={() => pick(left.id, "left")}
           opponentElo={right.elo}
+          onPick={() => pick(left.id, "left")}
           disabled={battleState === "result"}
           won={pickedSide === "left" && battleState === "result"}
           lost={pickedSide === "right" && battleState === "result"}
@@ -998,19 +696,24 @@ function BattleArena({
                   : -Math.abs(result.loserDelta)
               : undefined
           }
+          topBadge={
+            placement
+              ? { label: t("calibrate.targetBadge"), accent: "#e8a045" }
+              : undefined
+          }
+          shortcutHint="← / 1"
         />
 
-        <VsSeparator
+        <ArenaVsDivider
           onDraw={pickDraw}
           disabled={battleState === "result"}
           ariaLabel={t("battle.drawAria")}
         />
 
-        <BattleItemCard
+        <ArenaCard
           item={right}
-          side="right"
-          onPick={() => pick(right.id, "right")}
           opponentElo={left.elo}
+          onPick={() => pick(right.id, "right")}
           disabled={battleState === "result"}
           won={pickedSide === "right" && battleState === "result"}
           lost={pickedSide === "left" && battleState === "result"}
@@ -1024,6 +727,17 @@ function BattleArena({
                   : -Math.abs(result.loserDelta)
               : undefined
           }
+          topBadge={
+            placement && placementMid !== null
+              ? {
+                  label: t("calibrate.benchmarkBadge", {
+                    rank: placementMid + 1,
+                  }),
+                  accent: "#4a9eff",
+                }
+              : undefined
+          }
+          shortcutHint="→ / 2"
         />
       </div>
 
@@ -1036,8 +750,12 @@ function BattleArena({
             exit={{ opacity: 0, y: -8 }}
             className="battle-hints"
           >
+            <button className="btn btn-primary btn-sm" onClick={rematchDirect}>
+              <ArrowCounterClockwise size={13} weight="bold" />
+              {t("duel.rematch")}
+            </button>
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-ghost btn-sm"
               onClick={() => setShowDirectPicker(true)}
             >
               <Sword size={13} weight="bold" />

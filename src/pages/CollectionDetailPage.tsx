@@ -436,11 +436,10 @@ export function CollectionDetailPage() {
 
             {rawItems.length >= 2 && (
               <button
-                className="btn btn-ghost"
+                className="btn btn-ghost btn-sm"
                 style={{
-                  fontSize: 12,
-                  borderColor: "rgba(74,158,255,0.3)",
-                  color: "#4a9eff",
+                  borderColor: "rgba(74,158,255,0.38)",
+                  color: "var(--game)",
                 }}
                 onClick={() => navigate(`/collection/${id}/battle`)}
               >
@@ -449,7 +448,7 @@ export function CollectionDetailPage() {
               </button>
             )}
             <button
-              className="btn btn-primary"
+              className="btn btn-primary btn-sm"
               onClick={() => setShowAdd(true)}
             >
               <Plus size={13} weight="bold" />

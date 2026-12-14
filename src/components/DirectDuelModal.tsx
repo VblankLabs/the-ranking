@@ -1,7 +1,14 @@
 import { useState } from "react";
-import { MagnifyingGlass, Sword, X } from "@phosphor-icons/react";
+import { motion } from "framer-motion";
+import {
+  ArrowsLeftRight,
+  MagnifyingGlass,
+  Shuffle,
+  Sword,
+  X,
+} from "@phosphor-icons/react";
 import type { MediaItem } from "../types";
-import { getEloTier } from "../lib/elo";
+import { getEloTier, getWinProbability } from "../lib/elo";
 import { useTranslation } from "../lib/i18n";
 import { CoverImage } from "./CoverImage";
 import { ModalShell } from "./ModalShell";
@@ -23,13 +30,37 @@ export function DirectDuelModal({ items, onStart, onClose }: Props) {
     ? items.filter((item) => item.title.toLowerCase().includes(normalized))
     : items;
 
-  const canStart = Boolean(leftId && rightId && leftId !== rightId);
+  const leftItem = items.find((item) => item.id === leftId);
+  const rightItem = items.find((item) => item.id === rightId);
+  const canStart = Boolean(leftItem && rightItem && leftId !== rightId);
+
+  function handleSwap() {
+    setLeftId(rightId);
+    setRightId(leftId);
+  }
+
+  function handleRandomPair() {
+    if (items.length < 2) return;
+    const firstIdx = Math.floor(Math.random() * items.length);
+    let secondIdx = Math.floor(Math.random() * (items.length - 1));
+    if (secondIdx >= firstIdx) secondIdx += 1;
+    setLeftId(items[firstIdx].id);
+    setRightId(items[secondIdx].id);
+  }
+
+  const leftProb =
+    leftItem && rightItem
+      ? getWinProbability(leftItem.elo, rightItem.elo)
+      : 50;
 
   return (
     <ModalShell labelledBy="direct-duel-title" onClose={onClose}>
       <div className="modal-header">
-        <div id="direct-duel-title" style={{ fontSize: 15, fontWeight: 700 }}>
-          {t("duel.title")}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Sword size={16} weight="bold" style={{ color: "var(--accent)" }} />
+          <div id="direct-duel-title" style={{ fontSize: 15, fontWeight: 700 }}>
+            {t("duel.title")}
+          </div>
         </div>
         <button
           className="btn btn-ghost btn-icon btn-sm"
@@ -41,6 +72,129 @@ export function DirectDuelModal({ items, onStart, onClose }: Props) {
       </div>
 
       <div className="modal-body">
+        {/* Live Matchup Preview Banner */}
+        {leftItem && rightItem && (
+          <motion.div
+            layout
+            className="duel-preview-banner"
+          >
+            <div className="duel-preview-side">
+              <CoverImage
+                item={leftItem}
+                style={{
+                  width: 34,
+                  height: 48,
+                  objectFit: "cover",
+                  borderRadius: 5,
+                  flexShrink: 0,
+                  border: "1px solid var(--border-accent)",
+                }}
+                fallbackStyle={{
+                  width: 34,
+                  height: 48,
+                  borderRadius: 5,
+                  flexShrink: 0,
+                }}
+                placeholderSize={12}
+              />
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    fontWeight: 700,
+                    fontSize: 12,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {leftItem.title}
+                </div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: 10,
+                    color: getEloTier(leftItem.elo).color,
+                  }}
+                >
+                  {leftItem.elo} · {leftProb}%
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+              <span
+                className="mono"
+                style={{ fontSize: 10, fontWeight: 900, color: "var(--accent)" }}
+              >
+                VS
+              </span>
+              <div style={{ display: "flex", gap: 4 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon btn-sm"
+                  onClick={handleSwap}
+                  title={t("duel.swap")}
+                  aria-label={t("duel.swap")}
+                >
+                  <ArrowsLeftRight size={12} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-icon btn-sm"
+                  onClick={handleRandomPair}
+                  title={t("duel.random")}
+                  aria-label={t("duel.random")}
+                >
+                  <Shuffle size={12} />
+                </button>
+              </div>
+            </div>
+
+            <div className="duel-preview-side right">
+              <div style={{ minWidth: 0, textAlign: "right" }}>
+                <div
+                  style={{
+                    fontWeight: 700,
+                    fontSize: 12,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {rightItem.title}
+                </div>
+                <div
+                  className="mono"
+                  style={{
+                    fontSize: 10,
+                    color: getEloTier(rightItem.elo).color,
+                  }}
+                >
+                  {100 - leftProb}% · {rightItem.elo}
+                </div>
+              </div>
+              <CoverImage
+                item={rightItem}
+                style={{
+                  width: 34,
+                  height: 48,
+                  objectFit: "cover",
+                  borderRadius: 5,
+                  flexShrink: 0,
+                  border: "1px solid var(--border-accent)",
+                }}
+                fallbackStyle={{
+                  width: 34,
+                  height: 48,
+                  borderRadius: 5,
+                  flexShrink: 0,
+                }}
+                placeholderSize={12}
+              />
+            </div>
+          </motion.div>
+        )}
+
         <div className="input-group" style={{ marginBottom: 12 }}>
           <div style={{ position: "relative" }}>
             <MagnifyingGlass
