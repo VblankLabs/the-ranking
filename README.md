@@ -1,4 +1,8 @@
-# The Ranking
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" alt="The Ranking icon" width="84" />
+</p>
+
+<h1 align="center">The Ranking</h1>
 
 [![CI](https://github.com/vblanklabs/the-ranking/actions/workflows/ci.yml/badge.svg)](https://github.com/vblanklabs/the-ranking/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
