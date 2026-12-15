@@ -97,7 +97,7 @@ export const MEDIA_TYPE_CONFIG: Record<
     labelKey: "media.movie",
     color: "#e8a045",
     searchApi: "tmdb",
-    requiresApiKey: true,
+    requiresApiKey: false,
     tmdbType: "movie",
   },
   game: {
@@ -112,7 +112,7 @@ export const MEDIA_TYPE_CONFIG: Record<
     labelKey: "media.tv",
     color: "#22c55e",
     searchApi: "tmdb",
-    requiresApiKey: true,
+    requiresApiKey: false,
     tmdbType: "tv",
   },
   anime: {

@@ -128,13 +128,32 @@ export function SettingsPage() {
       setEloKFactor(eloK);
       setDraftEloK(null);
       if (isTauri()) {
+        const trimmedTmdb = tmdbKey.trim();
+        const trimmedRawg = rawgKey.trim();
+        const trimmedIgdbId = igdbId.trim();
+        const trimmedIgdbSecret = igdbSecret.trim();
+
         const nextStatus = await saveCredentials({
-          tmdbKey: tmdbKey.trim() || undefined,
-          rawgKey: rawgKey.trim() || undefined,
-          igdbClientId: igdbId.trim() || undefined,
-          igdbClientSecret: igdbSecret.trim() || undefined,
+          tmdbKey: trimmedTmdb || undefined,
+          rawgKey: trimmedRawg || undefined,
+          igdbClientId: trimmedIgdbId || undefined,
+          igdbClientSecret: trimmedIgdbSecret || undefined,
         });
         setStatus(nextStatus);
+
+        if (trimmedTmdb && !nextStatus.tmdbConfigured) {
+          throw new Error("No se pudo verificar el guardado de TMDB en el llavero.");
+        }
+        if (trimmedRawg && !nextStatus.rawgConfigured) {
+          throw new Error("No se pudo verificar el guardado de RAWG en el llavero.");
+        }
+        if (
+          trimmedIgdbId &&
+          trimmedIgdbSecret &&
+          !nextStatus.igdbConfigured
+        ) {
+          throw new Error("No se pudo verificar el guardado de IGDB en el llavero.");
+        }
       }
       setTmdbKey("");
       setRawgKey("");

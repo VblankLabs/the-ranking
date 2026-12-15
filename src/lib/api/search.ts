@@ -16,9 +16,16 @@ import {
 } from "./openlibrary";
 import {
   getItunesCoverUrl,
+  itunesMovieResultToMetadata,
   itunesResultToMetadata,
   searchItunes,
+  searchItunesMovies,
 } from "./itunes";
+import {
+  getTvMazeCoverUrl,
+  searchTvMaze,
+  tvMazeResultToMetadata,
+} from "./tvmaze";
 
 export interface UnifiedSearchResult {
   externalId: string;
@@ -43,22 +50,56 @@ export async function searchMediaDatabase(
   const config = MEDIA_TYPE_CONFIG[mediaType];
 
   if (config.searchApi === "tmdb") {
-    const results = await searchTmdb(
-      trimmed,
-      config.tmdbType ?? "movie",
-      options.language,
-    );
-    return results.map((item) => {
-      const metadata = tmdbResultToMetadata(item);
-      return {
-        externalId: `tmdb:${item.id}`,
-        title: item.title ?? item.name ?? "Untitled",
-        imageUrl: getTmdbImageUrl(item.poster_path),
-        year: metadata.year,
-        subtitle: metadata.rating ? `TMDB ${metadata.rating}` : undefined,
-        metadata,
-      };
-    });
+    const tmdbType = config.tmdbType ?? "movie";
+    try {
+      const results = await searchTmdb(trimmed, tmdbType, options.language);
+      return results.map((item) => {
+        const metadata = tmdbResultToMetadata(item);
+        return {
+          externalId: `tmdb:${item.id}`,
+          title: item.title ?? item.name ?? "Untitled",
+          imageUrl: getTmdbImageUrl(item.poster_path),
+          year: metadata.year,
+          subtitle: metadata.rating ? `TMDB ${metadata.rating}` : undefined,
+          metadata,
+        };
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isMissingKey =
+        msg.toLowerCase().includes("ajustes") ||
+        msg.toLowerCase().includes("not configured");
+      if (!isMissingKey) throw err;
+
+      // Zero-key automatic fallback: iTunes Movies for films, TVMaze for TV shows
+      if (tmdbType === "tv") {
+        const shows = await searchTvMaze(trimmed);
+        return shows.map((entry) => {
+          const metadata = tvMazeResultToMetadata(entry);
+          return {
+            externalId: `tvmaze:${entry.show.id}`,
+            title: entry.show.name,
+            imageUrl: getTvMazeCoverUrl(entry),
+            year: metadata.year,
+            subtitle: metadata.rating ? `TVMaze ${metadata.rating}` : metadata.genre,
+            metadata,
+          };
+        });
+      }
+
+      const movies = await searchItunesMovies(trimmed, options.language);
+      return movies.map((movie) => {
+        const metadata = itunesMovieResultToMetadata(movie);
+        return {
+          externalId: `itunes-movie:${movie.trackId}`,
+          title: movie.trackName,
+          imageUrl: getItunesCoverUrl(movie.artworkUrl100),
+          year: metadata.year,
+          subtitle: metadata.director || metadata.genre,
+          metadata,
+        };
+      });
+    }
   }
 
   if (config.searchApi === "game") {

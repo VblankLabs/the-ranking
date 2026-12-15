@@ -17,6 +17,8 @@ pub fn run() {
             api::jikan_search,
             api::openlibrary_search,
             api::itunes_search,
+            api::itunes_movie_search,
+            api::tvmaze_search,
             covers::save_cover_from_url,
             covers::save_cover_from_bytes,
             covers::get_cover_path,
