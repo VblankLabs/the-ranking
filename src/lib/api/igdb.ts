@@ -23,7 +23,11 @@ export async function searchIgdb(
   page = 1,
 ): Promise<IgdbGame[]> {
   if (!query.trim()) return [];
-  const raw = await invoke<IgdbGame[]>("igdb_search", { query, page });
+  const raw = await invoke<IgdbGame[]>("igdb_search", {
+    query,
+    page,
+    strictFranchise,
+  });
   const data = Array.isArray(raw) ? raw : [];
   const allowedCategories = new Set([0, 4, 8, 9, 10, 11]);
 

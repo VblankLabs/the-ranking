@@ -67,20 +67,25 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestRef = useRef(0);
 
-  const existingExternalIds = new Set<string>();
-  for (const item of getItemsByCollection(collectionId)) {
-    if (!item.externalId) continue;
-    existingExternalIds.add(item.externalId);
-    const colonIdx = item.externalId.indexOf(":");
-    if (colonIdx !== -1) {
-      existingExternalIds.add(item.externalId.slice(colonIdx + 1));
+  // Snapshot items already in the collection when the modal opened so items added
+  // during this session remain visible with a green check instead of jumping the list.
+  const [initialExternalIds] = useState<Set<string>>(() => {
+    const set = new Set<string>();
+    for (const item of getItemsByCollection(collectionId)) {
+      if (!item.externalId) continue;
+      set.add(item.externalId);
+      const colonIdx = item.externalId.indexOf(":");
+      if (colonIdx !== -1) {
+        set.add(item.externalId.slice(colonIdx + 1));
+      }
     }
-  }
+    return set;
+  });
 
   function isAlreadyInCollection(externalId: string): boolean {
-    if (existingExternalIds.has(externalId)) return true;
+    if (initialExternalIds.has(externalId)) return true;
     const colonIdx = externalId.indexOf(":");
-    return colonIdx !== -1 && existingExternalIds.has(externalId.slice(colonIdx + 1));
+    return colonIdx !== -1 && initialExternalIds.has(externalId.slice(colonIdx + 1));
   }
 
   useEffect(() => {
@@ -90,6 +95,14 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
       }
     };
   }, [coverPreviewUrl]);
+
+  function resetPaginationState() {
+    requestRef.current += 1;
+    seenIdsRef.current = new Set();
+    setPage(1);
+    setHasMore(false);
+    setLoadingMore(false);
+  }
 
   useEffect(() => {
     if (!canSearch || !query.trim()) {
@@ -364,14 +377,10 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
                   onChange={(event) => {
                     const value = event.target.value;
                     setQuery(value);
+                    resetPaginationState();
                     if (!value.trim()) {
-                      requestRef.current += 1;
-                      seenIdsRef.current = new Set();
                       setResults([]);
-                      setPage(1);
-                      setHasMore(false);
                       setLoading(false);
-                      setLoadingMore(false);
                       setError("");
                     }
                   }}
@@ -398,7 +407,10 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
                       type="button"
                       className={`tab-btn ${gameProvider === provider ? "active" : ""}`}
                       style={{ fontSize: 11, padding: "3px 8px" }}
-                      onClick={() => setGameProvider(provider)}
+                      onClick={() => {
+                        resetPaginationState();
+                        setGameProvider(provider);
+                      }}
                     >
                       {provider.toUpperCase()}
                     </button>
@@ -420,7 +432,10 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
                     <input
                       type="checkbox"
                       checked={strictFranchise}
-                      onChange={(e) => setStrictFranchise(e.target.checked)}
+                      onChange={(e) => {
+                        resetPaginationState();
+                        setStrictFranchise(e.target.checked);
+                      }}
                       style={{ accentColor: "var(--accent)" }}
                     />
                     <span>{t("addItem.strictFranchise")}</span>
@@ -449,11 +464,7 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
 
             <AnimatePresence>
               {results
-                .filter(
-                  (r) =>
-                    !isAlreadyInCollection(r.externalId) &&
-                    !addedIds.has(r.externalId),
-                )
+                .filter((r) => !isAlreadyInCollection(r.externalId))
                 .map((r, i) => {
                   const isAdded = addedIds.has(r.externalId);
                   return (
@@ -462,7 +473,7 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
                       className="search-result"
                       initial={{ opacity: 0, x: -10 }}
                       animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: Math.min(i * 0.03, 0.3) }}
+                      transition={{ delay: i < 10 ? i * 0.02 : 0 }}
                       onClick={() => importFromSearch(r)}
                       style={{
                         opacity: isAdded ? 0.55 : 1,

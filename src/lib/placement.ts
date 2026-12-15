@@ -117,21 +117,20 @@ export function computeCalibratedElo(
   }
 
   const insertIndex = Math.max(0, Math.min(peers.length, session.low));
+  let elo: number;
 
   if (insertIndex === 0) {
-    return { elo: peers[0].elo + 25, rank: 1 };
-  }
-  if (insertIndex >= peers.length) {
-    return {
-      elo: Math.max(100, peers[peers.length - 1].elo - 25),
-      rank: peers.length + 1,
-    };
+    elo = peers[0].elo + 25;
+  } else if (insertIndex >= peers.length) {
+    elo = Math.max(100, peers[peers.length - 1].elo - 25);
+  } else {
+    const above = peers[insertIndex - 1];
+    const below = peers[insertIndex];
+    elo = Math.max(100, Math.round((above.elo + below.elo) / 2));
   }
 
-  const above = peers[insertIndex - 1];
-  const below = peers[insertIndex];
-  return {
-    elo: Math.max(100, Math.round((above.elo + below.elo) / 2)),
-    rank: insertIndex + 1,
-  };
+  // Compute true leaderboard rank against live post-duel peer ELOs so the
+  // completion card always matches the actual collection ranking.
+  const rank = 1 + peers.filter((peer) => peer.elo > elo).length;
+  return { elo, rank };
 }

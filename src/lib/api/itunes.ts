@@ -45,7 +45,7 @@ export async function searchItunesMovies(
 
 export function getItunesCoverUrl(artworkUrl100?: string): string {
   if (!artworkUrl100) return "";
-  return artworkUrl100.replace(/100x100bb/i, "600x600bb");
+  return artworkUrl100.replace(/\d+x\d+bb/i, "600x600bb");
 }
 
 export function itunesResultToMetadata(album: ItunesAlbum) {

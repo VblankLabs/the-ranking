@@ -18,9 +18,11 @@ import {
 } from "../lib/api/credentials";
 import {
   checkForUpdates,
+  formatDownloadProgressLabel,
   getCachedUpdate,
   getUpdateProgress,
   installPendingUpdate,
+  subscribeUpdateInfo,
   subscribeUpdateProgress,
   type UpdateInfo,
   type UpdateInstallProgress,
@@ -126,7 +128,12 @@ export function SettingsPage() {
       .catch((reason: unknown) => {
         setError(String(reason));
       });
-    return subscribeUpdateProgress(setUpdateProgress);
+    const unsubProgress = subscribeUpdateProgress(setUpdateProgress);
+    const unsubInfo = subscribeUpdateInfo(setUpdateInfo);
+    return () => {
+      unsubProgress();
+      unsubInfo();
+    };
   }, []);
 
   async function save() {
@@ -140,6 +147,13 @@ export function SettingsPage() {
         const trimmedRawg = rawgKey.trim();
         const trimmedIgdbId = igdbId.trim();
         const trimmedIgdbSecret = igdbSecret.trim();
+
+        if (
+          !status.igdbConfigured &&
+          Boolean(trimmedIgdbId) !== Boolean(trimmedIgdbSecret)
+        ) {
+          throw new Error(t("settings.igdbBothRequired"));
+        }
 
         const nextStatus = await saveCredentials({
           tmdbKey: trimmedTmdb || undefined,
@@ -357,15 +371,9 @@ export function SettingsPage() {
                     onClick={() => void handleInstallUpdate()}
                   >
                     <DownloadSimple size={14} weight="bold" />
-                    {updateProgress.phase === "downloading"
-                      ? t("settings.downloadingUpdate", {
-                          percent: updateProgress.percent,
-                        })
-                      : updateProgress.phase === "installing"
-                        ? t("settings.installingUpdate")
-                        : updateProgress.phase === "restarting"
-                          ? t("settings.restartingUpdate")
-                          : t("settings.installUpdate")}
+                    {isInstallingUpdate
+                      ? formatDownloadProgressLabel(updateProgress, t)
+                      : t("settings.installUpdate")}
                   </button>
                 )}
 
@@ -398,9 +406,13 @@ export function SettingsPage() {
               {isInstallingUpdate && (
                 <div className="update-progress-track">
                   <div
-                    className="update-progress-fill"
+                    className={`update-progress-fill ${updateProgress.phase === "downloading" && updateProgress.totalBytes === 0 ? "indeterminate" : ""}`}
                     style={{
-                      width: `${Math.max(8, updateProgress.percent)}%`,
+                      width:
+                        updateProgress.phase === "downloading" &&
+                        updateProgress.totalBytes === 0
+                          ? "45%"
+                          : `${Math.max(8, updateProgress.percent)}%`,
                     }}
                   />
                 </div>

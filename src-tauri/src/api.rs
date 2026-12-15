@@ -170,6 +170,7 @@ async fn igdb_post(
 pub async fn igdb_search(
     query: String,
     page: Option<u32>,
+    strict_franchise: Option<bool>,
     state: tauri::State<'_, ApiState>,
     app: tauri::AppHandle,
 ) -> Result<serde_json::Value, String> {
@@ -180,31 +181,65 @@ pub async fn igdb_search(
     let page = normalized_page(page);
     let limit = 25_u32;
     let offset = (page - 1) * limit;
+    let strict = strict_franchise.unwrap_or(false);
 
     let (client_id, client_secret) = secrets::igdb_credentials(&app)?;
     let token = twitch_token(&state, &client_id, &client_secret).await?;
     let fields = "id,name,cover.image_id,first_release_date,genres.name,rating,aggregated_rating,aggregated_rating_count,total_rating_count,platforms.name,summary,category,version_parent,collection,franchises";
-
-    let mut results = if let Some(name_filter) = build_igdb_name_filter(&query) {
-        let body = format!(
-            "fields {fields}; where {name_filter} & cover != null & version_parent = null; sort total_rating_count desc; limit {limit}; offset {offset};"
-        );
-        igdb_post(&state, &client_id, &token, body).await?
+    let base_where = if strict {
+        "cover != null & version_parent = null & (category = (0,4,8,9,10,11) | category = null) & (collection != null | franchises != null)"
     } else {
-        vec![]
+        "cover != null & version_parent = null & (category = (0,4,8,9,10,11) | category = null)"
     };
 
-    // Fallback/augment with IGDB full-text search on page 1 when substring match returns few results
-    // (helps with abbreviations like "gtav", "botw", or alternate localized titles).
-    if page == 1 && results.len() < 8 {
+    let mut results = Vec::new();
+    let mut seen = HashSet::new();
+
+    if let Some(name_filter) = build_igdb_name_filter(&query) {
+        // 1) Popular rated games matching every partial token (e.g. "dragon ball figh" -> FighterZ)
+        let rated_body = format!(
+            "fields {fields}; where {name_filter} & {base_where}; sort total_rating_count desc; limit {limit}; offset {offset};"
+        );
+        for item in igdb_post(&state, &client_id, &token, rated_body).await? {
+            if let Some(id) = item.get("id").and_then(|v| v.as_u64()) {
+                if seen.insert(id) {
+                    results.push(item);
+                }
+            }
+        }
+
+        // 2) If rated games ran out on this page (new releases, indies, or niche titles with null rating count),
+        //    fill remaining slots from unrated matches so nothing is hidden by IGDB's null-excluding sort.
+        if results.len() < limit as usize {
+            let remaining = (limit as usize - results.len()) as u32;
+            let unrated_offset = if results.is_empty() && page > 1 {
+                // Continue paging through unrated games on subsequent pages
+                offset
+            } else {
+                0
+            };
+            let unrated_body = format!(
+                "fields {fields}; where {name_filter} & {base_where} & total_rating_count = null; sort first_release_date desc; limit {remaining}; offset {unrated_offset};"
+            );
+            if let Ok(unrated) = igdb_post(&state, &client_id, &token, unrated_body).await {
+                for item in unrated {
+                    if let Some(id) = item.get("id").and_then(|v| v.as_u64()) {
+                        if seen.insert(id) {
+                            results.push(item);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3) Full-text fallback when substring match yields few/no hits (abbreviations like "gtav", "botw", alt titles),
+    //    supporting pagination across pages when substring search had 0 hits.
+    if (page == 1 && results.len() < 8) || (page > 1 && results.is_empty()) {
         let search_body = format!(
-            r#"fields {fields}; search "{query}"; where cover != null & version_parent = null; limit {limit};"#
+            r#"fields {fields}; search "{query}"; where {base_where}; limit {limit}; offset {offset};"#
         );
         if let Ok(extra) = igdb_post(&state, &client_id, &token, search_body).await {
-            let mut seen: HashSet<u64> = results
-                .iter()
-                .filter_map(|item| item.get("id").and_then(|v| v.as_u64()))
-                .collect();
             for item in extra {
                 if let Some(id) = item.get("id").and_then(|v| v.as_u64()) {
                     if seen.insert(id) {

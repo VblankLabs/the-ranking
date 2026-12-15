@@ -49,6 +49,12 @@ fn read_fallback_map(path: &Path) -> HashMap<String, String> {
 }
 
 fn write_fallback_map(path: &Path, map: &HashMap<String, String>) -> Result<(), String> {
+    if map.is_empty() {
+        if path.exists() {
+            let _ = fs::remove_file(path);
+        }
+        return Ok(());
+    }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|error| format!("Could not create credential dir: {error}"))?;

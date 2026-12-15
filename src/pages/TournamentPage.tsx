@@ -96,9 +96,21 @@ export function TournamentPage() {
     }, 620);
   }
 
+  const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
+
   useEffect(() => {
-    if (!tournament) return;
-    function onKeyDown(event: KeyboardEvent) {
+    keyHandlerRef.current = (event: KeyboardEvent) => {
+      if (!tournament) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
       if (event.key === "Escape") {
         if (showBracket) {
           event.preventDefault();
@@ -108,6 +120,8 @@ export function TournamentPage() {
         navigate(`/collection/${id}`);
         return;
       }
+
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       if (event.key.toLowerCase() === "b") {
         event.preventDefault();
@@ -124,11 +138,16 @@ export function TournamentPage() {
         event.preventDefault();
         triggerPick(rightItem, leftItem);
       }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    };
   });
+
+  const isTournamentActive = Boolean(tournament);
+  useEffect(() => {
+    if (!isTournamentActive) return;
+    const listener = (event: KeyboardEvent) => keyHandlerRef.current(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, [isTournamentActive]);
 
   if (!collection) {
     return <div className="empty-state">{t("collection.notFound")}</div>;
@@ -207,27 +226,31 @@ export function TournamentPage() {
           >
             <div className="tournament-setup-hero">
               <div className="tournament-poster-fan">
-                {previewEntrants.map((item, idx) => (
-                  <motion.div
-                    key={item.id}
-                    initial={{ opacity: 0, y: 12, rotate: (idx - 2) * 5 }}
-                    animate={{ opacity: 1, y: 0, rotate: (idx - 2) * 5 }}
-                    transition={{ delay: idx * 0.05 }}
-                    className="tournament-fan-card"
-                    style={{ zIndex: 10 - Math.abs(idx - 2) }}
-                  >
-                    <CoverImage
-                      item={item}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
-                      fallbackStyle={{ width: "100%", height: "100%" }}
-                      placeholderSize={14}
-                    />
-                  </motion.div>
-                ))}
+                {previewEntrants.map((item, idx) => {
+                  const center = (previewEntrants.length - 1) / 2;
+                  const angle = (idx - center) * 5;
+                  return (
+                    <motion.div
+                      key={item.id}
+                      initial={{ opacity: 0, y: 12, rotate: angle }}
+                      animate={{ opacity: 1, y: 0, rotate: angle }}
+                      transition={{ delay: idx * 0.05 }}
+                      className="tournament-fan-card"
+                      style={{ zIndex: 10 - Math.round(Math.abs(idx - center)) }}
+                    >
+                      <CoverImage
+                        item={item}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                        }}
+                        fallbackStyle={{ width: "100%", height: "100%" }}
+                        placeholderSize={14}
+                      />
+                    </motion.div>
+                  );
+                })}
               </div>
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
@@ -550,7 +573,12 @@ export function TournamentPage() {
               </button>
               <button
                 className="btn btn-ghost"
-                onClick={() => setTournament(null)}
+                onClick={() => {
+                  if (timerRef.current) clearTimeout(timerRef.current);
+                  setTransition(null);
+                  setShowBracket(false);
+                  setTournament(null);
+                }}
               >
                 <ArrowCounterClockwise size={14} />
                 {t("tournament.playAgain")}

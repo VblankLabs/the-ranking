@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPrefixFallbackQuery, matchesPartialQuery } from "./search";
+import { getItunesCoverUrl } from "./itunes";
 
 describe("partial query matching helpers", () => {
   it("matches truncated trailing words like dragon ball figh -> Dragon Ball FighterZ", () => {
@@ -24,5 +25,14 @@ describe("partial query matching helpers", () => {
     expect(getPrefixFallbackQuery("dragon ball figh")).toBe("dragon ball");
     expect(getPrefixFallbackQuery("elden")).toBeNull();
     expect(getPrefixFallbackQuery("   ")).toBeNull();
+  });
+
+  it("upgrades both music 100x100bb and movie 67x100bb iTunes artwork URLs", () => {
+    expect(
+      getItunesCoverUrl("https://is1-ssl.mzstatic.com/image/thumb/x/67x100bb.jpg"),
+    ).toBe("https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg");
+    expect(
+      getItunesCoverUrl("https://is1-ssl.mzstatic.com/image/thumb/x/100x100bb.jpg"),
+    ).toBe("https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg");
   });
 });

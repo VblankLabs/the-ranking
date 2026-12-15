@@ -1067,6 +1067,14 @@ body,
   background: linear-gradient(90deg, #4a9eff, var(--accent));
   transition: width 0.2s ease;
 }
+.update-progress-fill.indeterminate {
+  animation: update-slide 1.3s ease-in-out infinite;
+}
+@keyframes update-slide {
+  0% { transform: translateX(-80%); }
+  50% { transform: translateX(130%); }
+  100% { transform: translateX(-80%); }
+}
 .mode-banner {
   display: inline-flex;
   align-items: center;
@@ -1391,11 +1399,15 @@ body,
   gap: 6px;
 }
 .bracket-round-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
   font: 700 10px var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--text-secondary);
-  padding-bottom: 4px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--border);
 }
 .bracket-match {

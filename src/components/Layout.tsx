@@ -13,9 +13,11 @@ import {
 import { useStore } from "../store/useStore";
 import {
   checkForUpdates,
+  formatDownloadProgressLabel,
   getCachedUpdate,
   getUpdateProgress,
   installPendingUpdate,
+  subscribeUpdateInfo,
   subscribeUpdateProgress,
   type UpdateInfo,
   type UpdateInstallProgress,
@@ -35,7 +37,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    return subscribeUpdateProgress(setUpdateProgress);
+    const unsubProgress = subscribeUpdateProgress(setUpdateProgress);
+    const unsubInfo = subscribeUpdateInfo(setUpdateInfo);
+    return () => {
+      unsubProgress();
+      unsubInfo();
+    };
   }, []);
 
   useEffect(() => {
@@ -131,17 +138,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               <DownloadSimple size={13} weight="bold" />
               <span>
-                {updateProgress.phase === "downloading"
-                  ? t("settings.downloadingUpdate", {
-                      percent: updateProgress.percent,
-                    })
-                  : updateProgress.phase === "installing"
-                    ? t("settings.installingUpdate")
-                    : updateProgress.phase === "restarting"
-                      ? t("settings.restartingUpdate")
-                      : t("nav.updateAvailable", {
-                          version: updateInfo.latestVersion,
-                        })}
+                {updateProgress.phase === "downloading" ||
+                updateProgress.phase === "installing" ||
+                updateProgress.phase === "restarting"
+                  ? formatDownloadProgressLabel(updateProgress, t)
+                  : t("nav.updateAvailable", {
+                      version: updateInfo.latestVersion,
+                    })}
               </span>
             </button>
             {(updateProgress.phase === "downloading" ||
@@ -149,8 +152,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
               updateProgress.phase === "restarting") && (
               <div className="update-progress-track">
                 <div
-                  className="update-progress-fill"
-                  style={{ width: `${Math.max(8, updateProgress.percent)}%` }}
+                  className={`update-progress-fill ${updateProgress.phase === "downloading" && updateProgress.totalBytes === 0 ? "indeterminate" : ""}`}
+                  style={{
+                    width:
+                      updateProgress.phase === "downloading" &&
+                      updateProgress.totalBytes === 0
+                        ? "45%"
+                        : `${Math.max(8, updateProgress.percent)}%`,
+                  }}
                 />
               </div>
             )}

@@ -361,6 +361,7 @@ function BattleArena({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (showDirectPicker) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -432,6 +433,7 @@ function BattleArena({
     handleUndo,
     navigate,
     id,
+    showDirectPicker,
   ]);
 
   if (!collection)
@@ -531,7 +533,13 @@ function BattleArena({
     );
   }
 
-  const [left, right] = matchup;
+  const [rawLeft, rawRight] = matchup;
+  const left = directFinished
+    ? (collectionItems.find((i) => i.id === rawLeft.id) ?? rawLeft)
+    : rawLeft;
+  const right = directFinished
+    ? (collectionItems.find((i) => i.id === rawRight.id) ?? rawRight)
+    : rawRight;
   const maturityLabel = t(`maturity.${maturity.level}`);
   const placementTotalPeers = placement ? placement.sortedPeerIds.length : 0;
   const placementMid = placement ? getPlacementMidIndex(placement) : null;

@@ -189,9 +189,9 @@ async function fetchRawPage(
           metadata,
         };
       }),
-      // IGDB backend fetches 25 raw items and client filters categories/franchise,
-      // so keep paging as long as we got a healthy batch (or >= 15 filtered items).
-      hasMore: results.length >= 15,
+      // Rust already applies category/cover/strictFranchise filters directly in IGDB `where`,
+      // so a full 25-item batch accurately signals more pages are available.
+      hasMore: results.length >= 25,
     };
   }
 

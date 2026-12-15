@@ -33,11 +33,19 @@ let currentProgress: UpdateInstallProgress = {
   percent: 0,
 };
 
-const listeners = new Set<(progress: UpdateInstallProgress) => void>();
+const progressListeners = new Set<(progress: UpdateInstallProgress) => void>();
+const infoListeners = new Set<(info: UpdateInfo | null) => void>();
 
 function emitProgress(next: UpdateInstallProgress) {
   currentProgress = next;
-  for (const listener of listeners) {
+  for (const listener of progressListeners) {
+    listener(next);
+  }
+}
+
+function emitInfo(next: UpdateInfo | null) {
+  cachedUpdate = next;
+  for (const listener of infoListeners) {
     listener(next);
   }
 }
@@ -45,10 +53,20 @@ function emitProgress(next: UpdateInstallProgress) {
 export function subscribeUpdateProgress(
   listener: (progress: UpdateInstallProgress) => void,
 ): () => void {
-  listeners.add(listener);
+  progressListeners.add(listener);
   listener(currentProgress);
   return () => {
-    listeners.delete(listener);
+    progressListeners.delete(listener);
+  };
+}
+
+export function subscribeUpdateInfo(
+  listener: (info: UpdateInfo | null) => void,
+): () => void {
+  infoListeners.add(listener);
+  listener(cachedUpdate);
+  return () => {
+    infoListeners.delete(listener);
   };
 }
 
@@ -56,11 +74,41 @@ export function getUpdateProgress(): UpdateInstallProgress {
   return currentProgress;
 }
 
+export function formatDownloadProgressLabel(
+  progress: UpdateInstallProgress,
+  t: (
+    key:
+      | "settings.downloadingUpdate"
+      | "settings.downloadingUpdateMb"
+      | "settings.installingUpdate"
+      | "settings.restartingUpdate",
+    params?: Record<string, string | number>,
+  ) => string,
+): string {
+  if (progress.phase === "installing") return t("settings.installingUpdate");
+  if (progress.phase === "restarting") return t("settings.restartingUpdate");
+  if (progress.totalBytes > 0) {
+    return t("settings.downloadingUpdate", { percent: progress.percent });
+  }
+  const mb = (progress.downloadedBytes / 1_048_576).toFixed(1);
+  return t("settings.downloadingUpdateMb", { mb });
+}
+
 export async function checkForUpdates(
   force = false,
 ): Promise<UpdateInfo | null> {
   if (!isTauri()) return null;
   if (!force && startupChecked) return cachedUpdate;
+
+  // Clear any stale error from a prior failed download attempt
+  if (currentProgress.phase === "error") {
+    emitProgress({
+      phase: "idle",
+      downloadedBytes: 0,
+      totalBytes: 0,
+      percent: 0,
+    });
+  }
 
   try {
     const update = await check();
@@ -77,7 +125,7 @@ export async function checkForUpdates(
         releaseNotes: update.body ?? "",
       };
       startupChecked = true;
-      cachedUpdate = info;
+      emitInfo(info);
       return info;
     }
 
@@ -93,7 +141,7 @@ export async function checkForUpdates(
       releaseNotes: "",
     };
     startupChecked = true;
-    cachedUpdate = info;
+    emitInfo(info);
     return info;
   } catch {
     // Graceful fallback to GitHub Releases metadata if latest.json is unavailable
@@ -106,7 +154,7 @@ export async function checkForUpdates(
       canInstallDirectly: false,
     };
     startupChecked = true;
-    cachedUpdate = info;
+    emitInfo(info);
     return info;
   }
 }
