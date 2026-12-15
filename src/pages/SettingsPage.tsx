@@ -19,7 +19,11 @@ import {
 import {
   checkForUpdates,
   getCachedUpdate,
+  getUpdateProgress,
+  installPendingUpdate,
+  subscribeUpdateProgress,
   type UpdateInfo,
+  type UpdateInstallProgress,
 } from "../lib/api/updater";
 import type { ThemeMode } from "../types";
 import { useTranslation } from "../lib/i18n";
@@ -101,6 +105,9 @@ export function SettingsPage() {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() =>
     getCachedUpdate(),
   );
+  const [updateProgress, setUpdateProgress] = useState<UpdateInstallProgress>(
+    () => getUpdateProgress(),
+  );
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateError, setUpdateError] = useState("");
   const [tmdbKey, setTmdbKey] = useState("");
@@ -119,6 +126,7 @@ export function SettingsPage() {
       .catch((reason: unknown) => {
         setError(String(reason));
       });
+    return subscribeUpdateProgress(setUpdateProgress);
   }, []);
 
   async function save() {
@@ -211,6 +219,21 @@ export function SettingsPage() {
       setCheckingUpdate(false);
     }
   }
+
+  async function handleInstallUpdate() {
+    if (!isTauri()) return;
+    setUpdateError("");
+    try {
+      await installPendingUpdate();
+    } catch (reason: unknown) {
+      setUpdateError(reason instanceof Error ? reason.message : String(reason));
+    }
+  }
+
+  const isInstallingUpdate =
+    updateProgress.phase === "downloading" ||
+    updateProgress.phase === "installing" ||
+    updateProgress.phase === "restarting";
 
   return (
     <div className="settings-page">
@@ -317,7 +340,7 @@ export function SettingsPage() {
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  disabled={checkingUpdate}
+                  disabled={checkingUpdate || isInstallingUpdate}
                   onClick={() => void handleCheckUpdates()}
                 >
                   <ArrowsClockwise size={14} />
@@ -326,21 +349,44 @@ export function SettingsPage() {
                     : t("settings.checkNow")}
                 </button>
 
-                {updateInfo?.updateAvailable && updateInfo.downloadUrl && (
+                {updateInfo?.updateAvailable && updateInfo.canInstallDirectly && (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    onClick={() => void openUrl(updateInfo.downloadUrl!)}
+                    disabled={isInstallingUpdate}
+                    onClick={() => void handleInstallUpdate()}
                   >
-                    <DownloadSimple size={14} />
-                    {t("settings.downloadUpdate")}
+                    <DownloadSimple size={14} weight="bold" />
+                    {updateProgress.phase === "downloading"
+                      ? t("settings.downloadingUpdate", {
+                          percent: updateProgress.percent,
+                        })
+                      : updateProgress.phase === "installing"
+                        ? t("settings.installingUpdate")
+                        : updateProgress.phase === "restarting"
+                          ? t("settings.restartingUpdate")
+                          : t("settings.installUpdate")}
                   </button>
                 )}
+
+                {updateInfo?.updateAvailable &&
+                  !updateInfo.canInstallDirectly &&
+                  updateInfo.downloadUrl && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => void openUrl(updateInfo.downloadUrl!)}
+                    >
+                      <DownloadSimple size={14} />
+                      {t("settings.downloadUpdate")}
+                    </button>
+                  )}
 
                 {updateInfo?.updateAvailable && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    disabled={isInstallingUpdate}
                     onClick={() => void openUrl(updateInfo.releaseUrl)}
                   >
                     <ArrowSquareOut size={14} />
@@ -349,8 +395,21 @@ export function SettingsPage() {
                 )}
               </div>
 
-              {updateError && (
-                <div className="notice notice-error">{updateError}</div>
+              {isInstallingUpdate && (
+                <div className="update-progress-track">
+                  <div
+                    className="update-progress-fill"
+                    style={{
+                      width: `${Math.max(8, updateProgress.percent)}%`,
+                    }}
+                  />
+                </div>
+              )}
+
+              {(updateError || updateProgress.error) && (
+                <div className="notice notice-error">
+                  {updateError || updateProgress.error}
+                </div>
               )}
 
               {updateInfo && !updateError && (

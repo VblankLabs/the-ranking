@@ -14,7 +14,11 @@ import { useStore } from "../store/useStore";
 import {
   checkForUpdates,
   getCachedUpdate,
+  getUpdateProgress,
+  installPendingUpdate,
+  subscribeUpdateProgress,
   type UpdateInfo,
+  type UpdateInstallProgress,
 } from "../lib/api/updater";
 import { useTranslation } from "../lib/i18n";
 
@@ -26,6 +30,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(() =>
     getCachedUpdate(),
   );
+  const [updateProgress, setUpdateProgress] = useState<UpdateInstallProgress>(
+    () => getUpdateProgress(),
+  );
+
+  useEffect(() => {
+    return subscribeUpdateProgress(setUpdateProgress);
+  }, []);
 
   useEffect(() => {
     if (!autoCheckUpdates || !isTauri()) return;
@@ -103,17 +114,46 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               className="update-banner-btn"
-              onClick={() =>
-                void openUrl(updateInfo.downloadUrl ?? updateInfo.releaseUrl)
+              disabled={
+                updateProgress.phase === "downloading" ||
+                updateProgress.phase === "installing" ||
+                updateProgress.phase === "restarting"
               }
+              onClick={() => {
+                if (updateInfo.canInstallDirectly) {
+                  void installPendingUpdate().catch(() => {
+                    // Error state is reflected in updateProgress / Settings
+                  });
+                } else {
+                  void openUrl(updateInfo.downloadUrl ?? updateInfo.releaseUrl);
+                }
+              }}
             >
               <DownloadSimple size={13} weight="bold" />
               <span>
-                {t("nav.updateAvailable", {
-                  version: updateInfo.latestVersion,
-                })}
+                {updateProgress.phase === "downloading"
+                  ? t("settings.downloadingUpdate", {
+                      percent: updateProgress.percent,
+                    })
+                  : updateProgress.phase === "installing"
+                    ? t("settings.installingUpdate")
+                    : updateProgress.phase === "restarting"
+                      ? t("settings.restartingUpdate")
+                      : t("nav.updateAvailable", {
+                          version: updateInfo.latestVersion,
+                        })}
               </span>
             </button>
+            {(updateProgress.phase === "downloading" ||
+              updateProgress.phase === "installing" ||
+              updateProgress.phase === "restarting") && (
+              <div className="update-progress-track">
+                <div
+                  className="update-progress-fill"
+                  style={{ width: `${Math.max(8, updateProgress.percent)}%` }}
+                />
+              </div>
+            )}
           </div>
         )}
 

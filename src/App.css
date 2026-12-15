@@ -1048,6 +1048,25 @@ body,
 .update-banner-btn:hover {
   background: rgba(74, 158, 255, 0.2);
 }
+.update-banner-btn:disabled {
+  opacity: 0.78;
+  cursor: wait;
+}
+.update-progress-track {
+  margin-top: 6px;
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.update-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4a9eff, var(--accent));
+  transition: width 0.2s ease;
+}
 .mode-banner {
   display: inline-flex;
   align-items: center;
