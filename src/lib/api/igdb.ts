@@ -20,9 +20,10 @@ export interface IgdbGame {
 export async function searchIgdb(
   query: string,
   strictFranchise = false,
+  page = 1,
 ): Promise<IgdbGame[]> {
   if (!query.trim()) return [];
-  const raw = await invoke<IgdbGame[]>("igdb_search", { query });
+  const raw = await invoke<IgdbGame[]>("igdb_search", { query, page });
   const data = Array.isArray(raw) ? raw : [];
   const allowedCategories = new Set([0, 4, 8, 9, 10, 11]);
 
@@ -31,10 +32,10 @@ export async function searchIgdb(
       return false;
     }
     if (game.version_parent || !game.cover?.image_id) return false;
-    const hasFranchise =
-      game.collection !== undefined || Boolean(game.franchises?.length);
-    if (strictFranchise) return hasFranchise;
-    return (game.aggregated_rating_count ?? 0) > 0 || Boolean(game.rating);
+    if (strictFranchise) {
+      return game.collection !== undefined || Boolean(game.franchises?.length);
+    }
+    return true;
   });
 }
 

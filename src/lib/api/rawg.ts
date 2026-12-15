@@ -11,9 +11,12 @@ export interface RawgResult {
   developers?: { id: number; name: string }[];
 }
 
-export async function searchRawg(query: string): Promise<RawgResult[]> {
+export async function searchRawg(
+  query: string,
+  page = 1,
+): Promise<RawgResult[]> {
   if (!query.trim()) return [];
-  const results = await invoke<RawgResult[]>("rawg_search", { query });
+  const results = await invoke<RawgResult[]>("rawg_search", { query, page });
   return Array.isArray(results) ? results : [];
 }
 

@@ -20,20 +20,25 @@ export interface ItunesMovie {
   longDescription?: string;
 }
 
-export async function searchItunes(query: string): Promise<ItunesAlbum[]> {
+export async function searchItunes(
+  query: string,
+  page = 1,
+): Promise<ItunesAlbum[]> {
   if (!query.trim()) return [];
-  const results = await invoke<ItunesAlbum[]>("itunes_search", { query });
+  const results = await invoke<ItunesAlbum[]>("itunes_search", { query, page });
   return Array.isArray(results) ? results : [];
 }
 
 export async function searchItunesMovies(
   query: string,
   language: Language = "en",
+  page = 1,
 ): Promise<ItunesMovie[]> {
   if (!query.trim()) return [];
   const results = await invoke<ItunesMovie[]>("itunes_movie_search", {
     query,
     language: language === "es" ? "es-ES" : "en-US",
+    page,
   });
   return Array.isArray(results) ? results : [];
 }

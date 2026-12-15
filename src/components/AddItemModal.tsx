@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ChangeEvent } from "react";
+import { useState, useEffect, useRef, useCallback, type ChangeEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -15,7 +15,7 @@ import {
   type MediaType,
 } from "../types";
 import {
-  searchMediaDatabase,
+  searchMediaDatabasePage,
   type UnifiedSearchResult,
 } from "../lib/api/search";
 import { saveCoverFromFile, saveCoverFromUrl } from "../lib/api/covers";
@@ -43,7 +43,10 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
     useState<GameApiProvider>(defaultGameProvider);
   const [strictFranchise, setStrictFranchise] = useState(false);
   const [results, setResults] = useState<UnifiedSearchResult[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
   const [addedCount, setAddedCount] = useState(0);
@@ -58,6 +61,9 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
   const [manualError, setManualError] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const modalBodyRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const seenIdsRef = useRef<Set<string>>(new Set());
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestRef = useRef(0);
 
@@ -94,27 +100,105 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
     debounceRef.current = setTimeout(async () => {
       const requestId = ++requestRef.current;
       setLoading(true);
+      setLoadingMore(false);
       setError("");
       try {
-        const data = await searchMediaDatabase(mediaType, query, {
+        const data = await searchMediaDatabasePage(mediaType, query, {
           language: lang,
           gameProvider,
           strictFranchise,
+          page: 1,
         });
-        if (requestId === requestRef.current) setResults(data);
+        if (requestId === requestRef.current) {
+          seenIdsRef.current = new Set(data.items.map((item) => item.externalId));
+          setResults(data.items);
+          setPage(1);
+          setHasMore(data.hasMore);
+        }
       } catch (err: unknown) {
         if (requestId === requestRef.current) {
+          seenIdsRef.current = new Set();
           setResults([]);
+          setPage(1);
+          setHasMore(false);
           setError(err instanceof Error ? err.message : String(err));
         }
       } finally {
         if (requestId === requestRef.current) setLoading(false);
       }
-    }, 400);
+    }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [canSearch, gameProvider, lang, mediaType, query, strictFranchise]);
+
+  const loadMore = useCallback(async () => {
+    if (!canSearch || !query.trim() || loading || loadingMore || !hasMore) {
+      return;
+    }
+    const activeRequestId = requestRef.current;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    try {
+      const data = await searchMediaDatabasePage(mediaType, query, {
+        language: lang,
+        gameProvider,
+        strictFranchise,
+        page: nextPage,
+      });
+      if (activeRequestId !== requestRef.current) return;
+
+      const fresh = data.items.filter(
+        (item) => !seenIdsRef.current.has(item.externalId),
+      );
+      for (const item of fresh) {
+        seenIdsRef.current.add(item.externalId);
+      }
+      if (fresh.length > 0) {
+        setResults((prev) => [...prev, ...fresh]);
+      }
+      setPage(nextPage);
+      setHasMore(data.hasMore && fresh.length > 0);
+    } catch {
+      if (activeRequestId === requestRef.current) {
+        setHasMore(false);
+      }
+    } finally {
+      if (activeRequestId === requestRef.current) {
+        setLoadingMore(false);
+      }
+    }
+  }, [
+    canSearch,
+    gameProvider,
+    hasMore,
+    lang,
+    loading,
+    loadingMore,
+    mediaType,
+    page,
+    query,
+    strictFranchise,
+  ]);
+
+  useEffect(() => {
+    if (tab !== "search" || !hasMore || loading || loadingMore) return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadMore();
+        }
+      },
+      {
+        root: modalBodyRef.current,
+        rootMargin: "140px",
+      },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [tab, hasMore, loading, loadingMore, loadMore, results.length]);
 
   function importFromSearch(result: UnifiedSearchResult) {
     if (addedIds.has(result.externalId)) return;
@@ -227,7 +311,7 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
         </button>
       </div>
 
-      <div className="modal-body">
+      <div className="modal-body" ref={modalBodyRef}>
         <div className="tabs">
           {canSearch && (
             <button
@@ -282,8 +366,12 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
                     setQuery(value);
                     if (!value.trim()) {
                       requestRef.current += 1;
+                      seenIdsRef.current = new Set();
                       setResults([]);
+                      setPage(1);
+                      setHasMore(false);
                       setLoading(false);
+                      setLoadingMore(false);
                       setError("");
                     }
                   }}
@@ -464,6 +552,39 @@ export function AddItemModal({ collectionId, mediaType, onClose }: Props) {
                   );
                 })}
             </AnimatePresence>
+
+            {!loading && (hasMore || loadingMore) && (
+              <div
+                ref={sentinelRef}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "8px 0 4px",
+                }}
+              >
+                {loadingMore ? (
+                  <>
+                    <div
+                      className="skeleton"
+                      style={{ height: 54, width: "100%" }}
+                    />
+                    <span className="muted" style={{ fontSize: 11 }}>
+                      {t("addItem.loadingMore")}
+                    </span>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => void loadMore()}
+                  >
+                    {t("addItem.loadMore")}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 

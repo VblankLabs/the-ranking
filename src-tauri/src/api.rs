@@ -1,5 +1,6 @@
 use crate::secrets;
 use serde::Deserialize;
+use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -19,7 +20,7 @@ impl ApiState {
     pub fn new() -> Result<Self, String> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
-            .user_agent("the-ranking/1.0 (https://github.com/vblanklabs/the-ranking)")
+            .user_agent("the-ranking/1.2 (https://github.com/vblanklabs/the-ranking)")
             .build()
             .map_err(|error| format!("HTTP client error: {error}"))?;
         Ok(Self {
@@ -110,22 +111,41 @@ fn normalized_query(query: &str) -> String {
         .collect()
 }
 
-#[tauri::command]
-pub async fn igdb_search(
-    query: String,
-    state: tauri::State<'_, ApiState>,
-    app: tauri::AppHandle,
-) -> Result<serde_json::Value, String> {
-    let query = normalized_query(&query);
-    if query.is_empty() {
-        return Ok(serde_json::Value::Array(vec![]));
-    }
-    let (client_id, client_secret) = secrets::igdb_credentials(&app)?;
-    let token = twitch_token(&state, &client_id, &client_secret).await?;
-    let body = format!(
-        r#"fields id,name,cover.image_id,first_release_date,genres.name,rating,aggregated_rating,aggregated_rating_count,platforms.name,summary,category,version_parent,collection,franchises; search "{query}"; limit 50;"#
-    );
+fn normalized_page(page: Option<u32>) -> u32 {
+    page.unwrap_or(1).clamp(1, 25)
+}
 
+/// Builds a case-insensitive Apicalypse token filter so partial words like
+/// "dragon ball figh" match "Dragon Ball FighterZ".
+fn build_igdb_name_filter(query: &str) -> Option<String> {
+    let tokens: Vec<String> = query
+        .split_whitespace()
+        .map(|word| {
+            word.chars()
+                .filter(|c| !c.is_control() && !matches!(c, '"' | '\\' | ';' | '*'))
+                .collect::<String>()
+        })
+        .filter(|token| !token.is_empty())
+        .take(8)
+        .collect();
+
+    if tokens.is_empty() {
+        return None;
+    }
+
+    let clauses: Vec<String> = tokens
+        .into_iter()
+        .map(|token| format!(r#"name ~ *"{token}"*"#))
+        .collect();
+    Some(clauses.join(" & "))
+}
+
+async fn igdb_post(
+    state: &ApiState,
+    client_id: &str,
+    token: &str,
+    body: String,
+) -> Result<Vec<serde_json::Value>, String> {
     let response = state
         .client
         .post("https://api.igdb.com/v4/games")
@@ -141,9 +161,61 @@ pub async fn igdb_search(
         return Err(format!("IGDB error: {}", response.status()));
     }
     response
-        .json()
+        .json::<Vec<serde_json::Value>>()
         .await
         .map_err(|error| format!("IGDB parse error: {error}"))
+}
+
+#[tauri::command]
+pub async fn igdb_search(
+    query: String,
+    page: Option<u32>,
+    state: tauri::State<'_, ApiState>,
+    app: tauri::AppHandle,
+) -> Result<serde_json::Value, String> {
+    let query = normalized_query(&query);
+    if query.is_empty() {
+        return Ok(serde_json::Value::Array(vec![]));
+    }
+    let page = normalized_page(page);
+    let limit = 25_u32;
+    let offset = (page - 1) * limit;
+
+    let (client_id, client_secret) = secrets::igdb_credentials(&app)?;
+    let token = twitch_token(&state, &client_id, &client_secret).await?;
+    let fields = "id,name,cover.image_id,first_release_date,genres.name,rating,aggregated_rating,aggregated_rating_count,total_rating_count,platforms.name,summary,category,version_parent,collection,franchises";
+
+    let mut results = if let Some(name_filter) = build_igdb_name_filter(&query) {
+        let body = format!(
+            "fields {fields}; where {name_filter} & cover != null & version_parent = null; sort total_rating_count desc; limit {limit}; offset {offset};"
+        );
+        igdb_post(&state, &client_id, &token, body).await?
+    } else {
+        vec![]
+    };
+
+    // Fallback/augment with IGDB full-text search on page 1 when substring match returns few results
+    // (helps with abbreviations like "gtav", "botw", or alternate localized titles).
+    if page == 1 && results.len() < 8 {
+        let search_body = format!(
+            r#"fields {fields}; search "{query}"; where cover != null & version_parent = null; limit {limit};"#
+        );
+        if let Ok(extra) = igdb_post(&state, &client_id, &token, search_body).await {
+            let mut seen: HashSet<u64> = results
+                .iter()
+                .filter_map(|item| item.get("id").and_then(|v| v.as_u64()))
+                .collect();
+            for item in extra {
+                if let Some(id) = item.get("id").and_then(|v| v.as_u64()) {
+                    if seen.insert(id) {
+                        results.push(item);
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(serde_json::Value::Array(results))
 }
 
 #[tauri::command]
@@ -151,6 +223,7 @@ pub async fn tmdb_search(
     query: String,
     media_type: String,
     language: Option<String>,
+    page: Option<u32>,
     state: tauri::State<'_, ApiState>,
     app: tauri::AppHandle,
 ) -> Result<serde_json::Value, String> {
@@ -167,39 +240,38 @@ pub async fn tmdb_search(
         Some("es") | Some("es-ES") => "es-ES",
         _ => "en-US",
     };
+    let page = normalized_page(page);
     let key = secrets::tmdb_key(&app)?;
-    let mut results = Vec::new();
 
-    for page in [1_u8, 2_u8] {
-        let response = state
-            .client
-            .get(format!("https://api.themoviedb.org/3/search/{endpoint}"))
-            .query(&[
-                ("api_key", key.as_str()),
-                ("query", query.as_str()),
-                ("language", tmdb_lang),
-                ("page", &page.to_string()),
-            ])
-            .send()
-            .await
-            .map_err(|error| format!("TMDB request failed: {error}"))?;
-        if !response.status().is_success() {
-            return Err(format!("TMDB error: {}", response.status()));
-        }
-        let data: serde_json::Value = response
-            .json()
-            .await
-            .map_err(|error| format!("TMDB parse error: {error}"))?;
-        if let Some(page_results) = data.get("results").and_then(|value| value.as_array()) {
-            results.extend(page_results.iter().cloned());
-        }
+    let response = state
+        .client
+        .get(format!("https://api.themoviedb.org/3/search/{endpoint}"))
+        .query(&[
+            ("api_key", key.as_str()),
+            ("query", query.as_str()),
+            ("language", tmdb_lang),
+            ("page", &page.to_string()),
+        ])
+        .send()
+        .await
+        .map_err(|error| format!("TMDB request failed: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!("TMDB error: {}", response.status()));
     }
-    Ok(serde_json::Value::Array(results))
+    let data: serde_json::Value = response
+        .json()
+        .await
+        .map_err(|error| format!("TMDB parse error: {error}"))?;
+    Ok(data
+        .get("results")
+        .cloned()
+        .unwrap_or_else(|| serde_json::Value::Array(vec![])))
 }
 
 #[tauri::command]
 pub async fn rawg_search(
     query: String,
+    page: Option<u32>,
     state: tauri::State<'_, ApiState>,
     app: tauri::AppHandle,
 ) -> Result<serde_json::Value, String> {
@@ -207,6 +279,7 @@ pub async fn rawg_search(
     if query.is_empty() {
         return Ok(serde_json::Value::Array(vec![]));
     }
+    let page = normalized_page(page);
     let key = secrets::rawg_key(&app)?;
     let response = state
         .client
@@ -214,7 +287,8 @@ pub async fn rawg_search(
         .query(&[
             ("key", key.as_str()),
             ("search", query.as_str()),
-            ("page_size", "40"),
+            ("page_size", "25"),
+            ("page", &page.to_string()),
             ("ordering", "-relevance"),
         ])
         .send()
@@ -236,16 +310,23 @@ pub async fn rawg_search(
 #[tauri::command]
 pub async fn jikan_search(
     query: String,
+    page: Option<u32>,
     state: tauri::State<'_, ApiState>,
 ) -> Result<serde_json::Value, String> {
     let query = normalized_query(&query);
     if query.is_empty() {
         return Ok(serde_json::Value::Array(vec![]));
     }
+    let page = normalized_page(page);
     let response = state
         .client
         .get("https://api.jikan.moe/v4/anime")
-        .query(&[("q", query.as_str()), ("limit", "20"), ("sfw", "true")])
+        .query(&[
+            ("q", query.as_str()),
+            ("limit", "25"),
+            ("page", &page.to_string()),
+            ("sfw", "true"),
+        ])
         .send()
         .await
         .map_err(|error| format!("Jikan request failed: {error}"))?;
@@ -265,18 +346,21 @@ pub async fn jikan_search(
 #[tauri::command]
 pub async fn openlibrary_search(
     query: String,
+    page: Option<u32>,
     state: tauri::State<'_, ApiState>,
 ) -> Result<serde_json::Value, String> {
     let query = normalized_query(&query);
     if query.is_empty() {
         return Ok(serde_json::Value::Array(vec![]));
     }
+    let page = normalized_page(page);
     let response = state
         .client
         .get("https://openlibrary.org/search.json")
         .query(&[
             ("q", query.as_str()),
-            ("limit", "20"),
+            ("limit", "25"),
+            ("page", &page.to_string()),
             (
                 "fields",
                 "key,title,author_name,first_publish_year,cover_i,subject",
@@ -301,12 +385,15 @@ pub async fn openlibrary_search(
 #[tauri::command]
 pub async fn itunes_search(
     query: String,
+    page: Option<u32>,
     state: tauri::State<'_, ApiState>,
 ) -> Result<serde_json::Value, String> {
     let query = normalized_query(&query);
     if query.is_empty() {
         return Ok(serde_json::Value::Array(vec![]));
     }
+    let page = normalized_page(page);
+    let offset = (page - 1) * 25;
     let response = state
         .client
         .get("https://itunes.apple.com/search")
@@ -315,6 +402,7 @@ pub async fn itunes_search(
             ("media", "music"),
             ("entity", "album"),
             ("limit", "25"),
+            ("offset", &offset.to_string()),
         ])
         .send()
         .await
@@ -336,6 +424,7 @@ pub async fn itunes_search(
 pub async fn itunes_movie_search(
     query: String,
     language: Option<String>,
+    page: Option<u32>,
     state: tauri::State<'_, ApiState>,
 ) -> Result<serde_json::Value, String> {
     let query = normalized_query(&query);
@@ -346,6 +435,8 @@ pub async fn itunes_movie_search(
         Some("es") | Some("es-ES") => "ES",
         _ => "US",
     };
+    let page = normalized_page(page);
+    let offset = (page - 1) * 25;
     let response = state
         .client
         .get("https://itunes.apple.com/search")
@@ -355,6 +446,7 @@ pub async fn itunes_movie_search(
             ("entity", "movie"),
             ("country", country),
             ("limit", "25"),
+            ("offset", &offset.to_string()),
         ])
         .send()
         .await
@@ -399,7 +491,7 @@ pub async fn tvmaze_search(
 
 #[cfg(test)]
 mod tests {
-    use super::normalized_query;
+    use super::{build_igdb_name_filter, normalized_query};
 
     #[test]
     fn query_normalization_removes_query_breakout_characters() {
@@ -409,5 +501,17 @@ mod tests {
     #[test]
     fn query_normalization_limits_input_length() {
         assert_eq!(normalized_query(&"a".repeat(200)).len(), 120);
+    }
+
+    #[test]
+    fn igdb_name_filter_matches_partial_tokens_safely() {
+        assert_eq!(
+            build_igdb_name_filter("dragon ball figh").as_deref(),
+            Some(r#"name ~ *"dragon"* & name ~ *"ball"* & name ~ *"figh"*"#)
+        );
+        assert_eq!(
+            build_igdb_name_filter("elden* \"ring\";").as_deref(),
+            Some(r#"name ~ *"elden"* & name ~ *"ring"*"#)
+        );
     }
 }

@@ -11,9 +11,13 @@ export interface OpenLibraryDoc {
 
 export async function searchOpenLibrary(
   query: string,
+  page = 1,
 ): Promise<OpenLibraryDoc[]> {
   if (!query.trim()) return [];
-  const results = await invoke<OpenLibraryDoc[]>("openlibrary_search", { query });
+  const results = await invoke<OpenLibraryDoc[]>("openlibrary_search", {
+    query,
+    page,
+  });
   return Array.isArray(results) ? results : [];
 }
 

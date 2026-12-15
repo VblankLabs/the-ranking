@@ -16,9 +16,12 @@ export interface JikanAnime {
   studios?: Array<{ name: string }>;
 }
 
-export async function searchJikan(query: string): Promise<JikanAnime[]> {
+export async function searchJikan(
+  query: string,
+  page = 1,
+): Promise<JikanAnime[]> {
   if (!query.trim()) return [];
-  const results = await invoke<JikanAnime[]>("jikan_search", { query });
+  const results = await invoke<JikanAnime[]>("jikan_search", { query, page });
   return Array.isArray(results) ? results : [];
 }
 

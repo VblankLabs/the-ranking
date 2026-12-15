@@ -19,12 +19,14 @@ export async function searchTmdb(
   query: string,
   type: "movie" | "tv",
   language: Language = "en",
+  page = 1,
 ): Promise<TmdbResult[]> {
   if (!query.trim()) return [];
   const results = await invoke<TmdbResult[]>("tmdb_search", {
     query,
     mediaType: type,
     language: language === "es" ? "es-ES" : "en-US",
+    page,
   });
   return Array.isArray(results) ? results : [];
 }

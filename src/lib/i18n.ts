@@ -104,6 +104,8 @@ export const ES_DICT = {
   "addItem.closeWithCount": "Cerrar ({count} añadidos)",
   "addItem.coverSaved": "Portada guardada en local",
   "addItem.coverError": "No se pudo guardar la portada",
+  "addItem.loadingMore": "Cargando más resultados…",
+  "addItem.loadMore": "Cargar más resultados",
 
   "editItem.title": "Editar ítem",
   "editItem.genre": "Género",
@@ -374,6 +376,8 @@ export const EN_DICT: Record<TranslationKey, string> = {
   "addItem.closeWithCount": "Close ({count} added)",
   "addItem.coverSaved": "Cover saved locally",
   "addItem.coverError": "Could not save cover image",
+  "addItem.loadingMore": "Loading more results…",
+  "addItem.loadMore": "Load more results",
 
   "editItem.title": "Edit item",
   "editItem.genre": "Genre",

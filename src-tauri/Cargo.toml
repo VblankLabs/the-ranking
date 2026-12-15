@@ -1,6 +1,6 @@
 [package]
 name = "the-ranking"
-version = "1.2.0"
+version = "1.2.1"
 description = "Local-first ELO ranking desktop app for movies, TV shows, games, anime, books, music, and custom collections"
 authors = ["vblanklabs"]
 license = "GPL-3.0-only"
